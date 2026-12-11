@@ -27,7 +27,10 @@ import { WEB_BASE } from './_fixtures';
 
 const LIVE_MANIFEST = {
   status: 'LIVE',
-  url: 'https://example.invalid/stream/index.m3u8',
+  // Same origin as the app: the CSP `connect-src` blocks any other host before
+  // `page.route` sees the request, so an off-origin URL fails in ~50ms and the
+  // "Connecting…" phase below flips to "Reconnecting…" before it can be seen.
+  url: `${WEB_BASE}/stream/index.m3u8`,
   dj: ['DJ Mara', 'DJ Cha'],
   episodeId: 'e2e-live-episode',
 };

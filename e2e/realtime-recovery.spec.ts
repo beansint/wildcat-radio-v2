@@ -106,6 +106,58 @@ test('RT-2 lifecycle: authoritative push reopens a resumed episode without termi
   await expect(input).toBeEnabled();
 });
 
+test('RT-2 lifecycle: a manifest read that began before the end cannot reopen engagement', async ({page}) => {
+  await page.clock.install();
+  await mockVerifiedListener(page);
+  await mockEngagement(page);
+  const socket = await mockSocket(page);
+  await mockManifest(page, manifestBody());
+  await page.goto('/listen');
+  const input = page.locator('form[aria-label="Desktop chat input"]').getByTestId('listen-chat-input');
+  await expect(input).toBeEnabled();
+  await expect.poll(() => socket.connections()).toBeGreaterThan(0);
+  await page.waitForTimeout(100);
+  let release: (() => void) | undefined;
+  await page.route('**/api/stream/manifest', async route => {
+    if (release) return route.fallback();
+    await new Promise<void>(resolve => { release = resolve; });
+    await json(route, manifestBody()).catch(() => {});
+  });
+  await page.clock.fastForward(40_000);
+  await expect.poll(() => !!release).toBe(true);
+  socket.emit('episode:ended', {episodeId: 'live-path-episode'});
+  await expect(input).toHaveCount(0);
+  await page.evaluate(() => {
+    const flag = window as unknown as {composerReturned?: boolean};
+    new MutationObserver(() => {
+      if (document.querySelector('form[aria-label="Desktop chat input"] [data-testid="listen-chat-input"]')) flag.composerReturned = true;
+    }).observe(document.body, {childList: true, subtree: true});
+  });
+  release?.();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as {composerReturned?: boolean}).composerReturned ?? false)).toBe(false);
+  await expect(input).toHaveCount(0);
+});
+
+test('RT-2 lifecycle: a manifest read that began after the end still reopens a resumed episode', async ({page}) => {
+  await page.clock.install();
+  await mockVerifiedListener(page);
+  await mockEngagement(page);
+  const socket = await mockSocket(page);
+  const manifest = await mockManifest(page, manifestBody());
+  await page.goto('/listen');
+  const input = page.locator('form[aria-label="Desktop chat input"]').getByTestId('listen-chat-input');
+  await expect(input).toBeEnabled();
+  await expect.poll(() => socket.connections()).toBeGreaterThan(0);
+  await page.waitForTimeout(100);
+  socket.emit('episode:ended', {episodeId: 'live-path-episode'});
+  await expect(input).toHaveCount(0);
+  const baseline = manifest.requests();
+  await page.clock.fastForward(40_000);
+  await expect.poll(() => manifest.requests()).toBeGreaterThan(baseline);
+  await expect(input).toBeEnabled();
+});
+
 test('RT-3: a rejected room admission retries on the same socket before snapshot recovery', async ({page}) => {
   await page.clock.install();
   await mockVerifiedListener(page);

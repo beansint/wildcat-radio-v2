@@ -15,6 +15,7 @@
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
+    "test:e2e:mocked": "node scripts/test-e2e-mocked.mjs",
     "test": "pnpm run lint && pnpm run typecheck && pnpm run test:unit"
   },
   "dependencies": {

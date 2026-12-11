@@ -82,7 +82,8 @@ jobs:
     # regressions (#153-#155) reached `dev` with lint/types/units all green.
     name: mocked browser specs
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.60 has no browser build for ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

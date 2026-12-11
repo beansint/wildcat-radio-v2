@@ -10,6 +10,7 @@ import {
   useListPolls,
 } from "@/lib/api/endpoints/engagement/engagement";
 import { requestEngagementSnapshot } from "./snapshot-requests";
+import { controlsQueryKey } from "@/lib/engagement/use-episode-controls";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { Socket } from "socket.io-client";
 import type {
@@ -259,7 +260,13 @@ export function useEngagementRoom(
           cancelJoin?.();
           cancelJoin = joinPresenceWithSnapshot(s, {episodeId},
             () => !cancelled && version === joinVersion && s.connected,
-            () => { socketConnectedRef.current = true; void refetchSnapshot(); }, "episode:join");
+            () => {
+              socketConnectedRef.current = true;
+              void refetchSnapshot();
+              // engagement:controls only reaches room members, so a change made
+              // while admission was pending is recovered from persisted state.
+              void queryClient.invalidateQueries({ queryKey: controlsQueryKey(episodeId) });
+            }, "episode:join");
         };
         // Persistent (not `once`) so episode room membership is restored after
         // ANY reconnect — including one triggered by the auth-session cycling

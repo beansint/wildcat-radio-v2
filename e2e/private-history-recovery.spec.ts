@@ -227,3 +227,34 @@ test('private history converges after one dropped private hint while admitted an
   }
   expect(reads).toBe(converged);
 });
+
+test('private history keeps watching an unsettled item after a hint for another episode', async ({page}) => {
+  await page.clock.install();
+  await mockVerifiedListener(page);
+  await mockEngagement(page);
+  const socket = await mockSocket(page);
+  await mockManifest(page, manifestBody());
+  let status = 'PENDING';
+  let reads = 0;
+  await page.route('**/api/episodes/*/queue/mine', route => {reads++; return json(route, history('Other episode hint', status));});
+  await page.goto('/listen');
+  await expect(page.getByTestId('submission-budget')).toBeVisible();
+  await page.getByTestId('my-submissions').locator('summary').click();
+  await expect(page.getByTestId('submission-status')).toHaveText('Pending');
+  await expect.poll(() => socket.connections()).toBeGreaterThan(0);
+  const beforeAdmission = reads;
+  socket.emit('queue:mine-changed', {episodeId:'live-path-episode'});
+  await expect.poll(() => reads).toBeGreaterThan(beforeAdmission);
+  await page.waitForTimeout(100);
+  // A hint about a different episode says nothing about this one. The
+  // decline's own hint is then dropped, so only the slow check can recover.
+  socket.emit('queue:mine-changed', {episodeId:'another-episode'});
+  await page.waitForTimeout(50);
+  status = 'CLOSED';
+  for (let i = 0; i < 12; i++) {
+    await page.clock.fastForward(15_000);
+    socket.emit('stream:manifest', manifestBody());
+    await page.waitForTimeout(20);
+  }
+  await expect(page.getByTestId('submission-status')).toHaveText('Closed');
+});

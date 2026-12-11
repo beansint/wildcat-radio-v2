@@ -29,6 +29,35 @@ test('AC-1 golden: guest registers and sees verify-inbox state', async ({ page }
   await expect(page.getByRole('heading', { name: /welcome.*wildcat/i })).toBeVisible({ timeout: 10_000 });
 });
 
+// #162: sign-up changes the session owner, and the #147 identity boundary remounts the page
+// when the next session read resolves. The success state must survive that remount.
+test('AC-1 #162: welcome state survives the post-sign-up session change', async ({ page }) => {
+  await page.goto(`${BASE}/register`);
+  const email = `owner+${ts()}@example.com`;
+  await page.getByTestId('auth-email').fill(email);
+  await page.getByTestId('auth-handle').fill(`owner_${ts()}`);
+  await page.getByTestId('auth-password').fill('Password123!');
+  await page.getByTestId('auth-confirm').fill('Password123!');
+  await page.getByTestId('auth-terms').check();
+
+  const signUp = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-up/email'));
+  await page.getByTestId('auth-submit').click();
+  expect((await signUp).status()).toBe(200);
+  // The session read that resolves the new owner, not the one from the initial page load.
+  const ownerRead = await page.waitForResponse(async (r) =>
+    r.url().includes('/api/auth/get-session') && (await r.json().catch(() => null))?.user?.email === email);
+  expect(ownerRead.status()).toBe(200);
+
+  const heading = page.getByRole('heading', { name: /welcome.*wildcat/i });
+  await expect(heading).toBeVisible();
+  // The owner change commits within milliseconds of that read; hold long enough to see it land.
+  await page.waitForTimeout(1_000);
+  await expect(heading).toBeVisible();
+  await expect(page.getByTestId('auth-email')).toHaveCount(0);
+  // Rendered by the new owner: the resend control has the signed-in email.
+  await expect(page.getByRole('button', { name: 'Resend verification email' })).toBeVisible();
+});
+
 // Edge E-2: duplicate email shows an error message
 test('AC-1 edge E-2: duplicate email shows error', async ({ page }) => {
   // Register once

@@ -22,8 +22,9 @@ on:
         default: true
 
 concurrency:
-  # A new push supersedes an in-flight run for the same ref.
-  group: ci-${{ github.ref }}
+  # A new push supersedes an in-flight run for the same ref. The weekly run
+  # has its own group so it never cancels, or is cancelled by, a push to main.
+  group: ci-${{ github.ref }}-${{ github.event_name == 'schedule' && 'schedule' || 'run' }}
   cancel-in-progress: true
 
 permissions:

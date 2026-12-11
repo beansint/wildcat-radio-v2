@@ -30,3 +30,12 @@ Routes live under `src/app/` using **route groups** (`(group)` folders are organ
 - **`(station)`** — station-token surfaces, **not** a Better Auth user session. Auth is a pasted station Bearer token (device token) held client-side and sent as `Authorization: Bearer <token>`; no user login, no app chrome. e.g. `/studio` (the booth console). Use this group for booth/kiosk pages gated by the station device token rather than a user cookie.
 
 Rules: don't wrap groups in a real (non-paren) folder — it would inject that segment into the URL. Don't let two groups resolve to the same path (build error). Don't add a competing root `<html>` layout. When unsure where a page goes, apply the who-can-see-it + which-chrome test above.
+
+# Enforced rules
+
+| Rule | Enforced by |
+| --- | --- |
+| UI realtime/player flows must not regress with CI green | `browser-mocked` CI job runs `pnpm test:e2e:mocked` (route-mocked specs listed in `playwright.mocked.config.ts`) on every PR to `dev`/`main` |
+| A spec in the mocked gate needs no backend | `scripts/test-e2e-mocked.mjs` refuses to run when anything listens on the API port; CI has none |
+| No flaky spec in the mocked gate | `playwright.mocked.config.ts` sets `retries: 0` |
+| Dependency advisories surface without a push | `audit` job also runs weekly via `schedule:` in `.github/workflows/ci.yml` |

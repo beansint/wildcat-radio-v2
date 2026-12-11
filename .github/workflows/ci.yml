@@ -71,6 +71,38 @@ jobs:
         if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || (github.event_name == 'workflow_dispatch' && inputs.full)
         run: pnpm run build
 
+  browser-mocked:
+    # Route-mocked Playwright specs: API and Socket.IO are fulfilled in the
+    # browser, so no backend or database runs here. Realtime engagement
+    # regressions (#153-#155) reached `dev` with lint/types/units all green.
+    name: mocked browser specs
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium headless shell
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Build, serve and run mocked specs
+        run: pnpm run test:e2e:mocked
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-mocked
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
   audit:
     name: dependency audit
     runs-on: ubuntu-latest

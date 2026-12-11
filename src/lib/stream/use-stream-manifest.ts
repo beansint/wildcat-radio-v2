@@ -71,6 +71,9 @@ export function useStreamManifest() {
       client.setQueryData(queryKey, data);
       schedule(30_000 + Math.random() * 3_000);
     };
+    // #154: a read that began before the episode ended carries pre-end data;
+    // detach it so only a read started after the end can show a resume.
+    const ended = () => { if (!disposed) void client.cancelQueries({queryKey, exact: true}); };
     const resume = () => { if (!document.hidden) void refresh(); };
     const disconnected = () => { attempt = 0; schedule(1_000 + Math.random() * 1_000); };
     schedule(30_000 + Math.random() * 3_000);
@@ -80,6 +83,7 @@ export function useStreamManifest() {
       if (disposed) { next.release(); return; }
       lease = next;
       next.socket.on("stream:manifest", onManifest);
+      next.socket.on("episode:ended", ended);
       next.socket.on("connect", resume);
       next.socket.on("disconnect", disconnected);
       if (next.socket.connected) resume();
@@ -90,6 +94,7 @@ export function useStreamManifest() {
       window.removeEventListener("focus", resume);
       document.removeEventListener("visibilitychange", resume);
       lease?.socket.off("stream:manifest", onManifest);
+      lease?.socket.off("episode:ended", ended);
       lease?.socket.off("connect", resume);
       lease?.socket.off("disconnect", disconnected);
       lease?.release();

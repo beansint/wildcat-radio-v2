@@ -149,3 +149,30 @@ test('RT-3 controls: a failed read recovers while the transport stays connected'
   await expect(page.getByText('Listener chat is paused by the booth for this episode.').first()).toBeVisible();
   expect(socket.connections()).toBe(connections);
 });
+
+test('RT-3 controls: successful room admission recovers controls changed while admission was rejected', async ({page}) => {
+  await page.clock.install();
+  await mockVerifiedListener(page);
+  await mockEngagement(page);
+  const socket = await mockSocket(page, {rejectEpisodeJoins: 1});
+  await mockManifest(page, manifestBody());
+  let paused = false;
+  await page.route('**/api/episodes/*/controls', route =>
+    json(route, {episodeId: 'live-path-episode', chatPaused: paused, submissionsPaused: false, staffChatFrozen: false, staffGuestsDisabled: false}));
+  await page.goto('/listen');
+  const input = page.locator('form[aria-label="Desktop chat input"]').getByTestId('listen-chat-input');
+  await expect(input).toBeEnabled();
+  await expect.poll(() => socket.received().filter(e => e.event === 'episode:join').length).toBe(1);
+  // The booth pauses chat while this listener is outside the episode room,
+  // so the engagement:controls event for that change never reaches it.
+  paused = true;
+  await page.clock.fastForward(1_500);
+  await expect.poll(() => socket.received().filter(e => e.event === 'episode:join').length).toBe(2);
+  for (let i = 0; i < 4; i++) {
+    await page.clock.fastForward(15_000);
+    socket.emit('stream:manifest', manifestBody());
+    await expect(page.getByTestId('player-status')).toHaveText('LIVE');
+  }
+  await expect(input).toHaveCount(0);
+  await expect(page.getByText('Listener chat is paused by the booth for this episode.').first()).toBeVisible();
+});

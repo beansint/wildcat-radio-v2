@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getMySubmissions } from "./api";
+import { getMySubmissions, type MySubmissions } from "./api";
 import { acquireSocket, hasPrivateAdmission, type SocketLease } from "@/lib/realtime/socket";
 import type { Socket } from "socket.io-client";
 
@@ -43,20 +43,27 @@ export function useSubmissions(episodeId: string | null, userId: string | undefi
     let admitted = false;
     const liveHistory = episodeId === historyEpisodeId;
     const failed = () => client.getQueryState(queryKey)?.status === "error";
+    const healthy = () => !!lease?.socket.connected && admitted && !failed();
+    // The gateway drops a private hint when per-socket authorization is
+    // unavailable, and DECLINE/READ have no public event. While an item can
+    // still change, an admitted socket keeps a slow, self-terminating check.
+    const unsettled = () => !!client.getQueryData<MySubmissions>(queryKey)?.items
+      .some(item => item.status === "PENDING" || item.status === "QUEUED");
     const recover = () => {
       clearTimeout(timer);
       if (disposed || !liveHistory) return;
+      const watching = healthy();
+      if (watching && !unsettled()) return;
+      const [base, cap] = watching ? [120_000, 480_000] : [15_000, 60_000];
       timer = setTimeout(async () => {
-        if (disposed || (lease?.socket.connected && admitted && !failed())) return;
+        if (disposed || (healthy() && !unsettled())) return;
         await client.refetchQueries({queryKey, exact:true});
-        if (!disposed && (!lease?.socket.connected || !admitted || failed())) recover();
-      }, Math.min(15_000 * 2 ** Math.min(attempt++, 2), 60_000) * (0.8 + Math.random() * 0.4));
+        if (!disposed) recover();
+      }, Math.min(base * 2 ** Math.min(attempt++, 2), cap) * (0.8 + Math.random() * 0.4));
     };
     const refresh = () => {
       if (disposed) return;
-      void client.invalidateQueries({queryKey, exact:true}).then(() => {
-        if (!disposed && (!admitted || failed())) recover();
-      });
+      void client.invalidateQueries({queryKey, exact:true}).then(() => { if (!disposed) recover(); });
     };
     const connected = () => {
       admitted = !!lease && hasPrivateAdmission(lease.socket);

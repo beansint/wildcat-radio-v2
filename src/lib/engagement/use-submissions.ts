@@ -78,7 +78,7 @@ export function useSubmissions(episodeId: string | null, userId: string | undefi
       admitted = true;
       clearTimeout(timer);
       attempt = 0;
-      if (event.episodeId !== null && event.episodeId !== historyEpisodeId) { if (failed()) recover(); return; }
+      if (event.episodeId !== null && event.episodeId !== historyEpisodeId) { recover(); return; }
       // Quiet, complete persisted history includes CLOSED and opt-out actions;
       // it never manufactures a receipt or toast from an invalidation.
       void client.cancelQueries({queryKey, exact:true}).then(() => { if (!disposed) refresh(); });

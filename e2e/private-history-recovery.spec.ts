@@ -187,3 +187,43 @@ test('private history ignores an older owner response after sign-out and another
   await expect(page.getByText('Owner B private history', {exact:true})).toBeVisible();
   await expect(page.getByText('OWNER A PRIVATE RESPONSE')).toHaveCount(0);
 });
+
+test('private history converges after one dropped private hint while admitted and connected', async ({page}) => {
+  await page.clock.install();
+  await mockVerifiedListener(page);
+  await mockEngagement(page);
+  const socket = await mockSocket(page);
+  await mockManifest(page, manifestBody());
+  let status = 'PENDING';
+  let reads = 0;
+  await page.route('**/api/episodes/*/queue/mine', route => {reads++; return json(route, history('Dropped hint request', status));});
+  await page.goto('/listen');
+  await expect(page.getByTestId('submission-budget')).toBeVisible();
+  await page.getByTestId('my-submissions').locator('summary').click();
+  await expect(page.getByTestId('submission-status')).toHaveText('Pending');
+  await expect.poll(() => socket.connections()).toBeGreaterThan(0);
+  const beforeAdmission = reads;
+  socket.emit('queue:mine-changed', {episodeId:'live-path-episode'});
+  await expect.poll(() => reads).toBeGreaterThan(beforeAdmission);
+  await page.waitForTimeout(100);
+  const baseline = reads;
+  // DECLINE persists CLOSED. Its only realtime signal is the private hint,
+  // which the gateway drops when per-socket authorization is unavailable; the
+  // backend emits no public queue:changed/queue:up-next for a decline.
+  status = 'CLOSED';
+  for (let i = 0; i < 12; i++) {
+    await page.clock.fastForward(15_000);
+    socket.emit('stream:manifest', manifestBody());
+    await page.waitForTimeout(20);
+  }
+  await expect(page.getByTestId('submission-status')).toHaveText('Closed');
+  expect(reads - baseline).toBeGreaterThan(0);
+  expect(reads - baseline).toBeLessThanOrEqual(2);
+  const converged = reads;
+  for (let i = 0; i < 40; i++) {
+    await page.clock.fastForward(15_000);
+    socket.emit('stream:manifest', manifestBody());
+    await page.waitForTimeout(20);
+  }
+  expect(reads).toBe(converged);
+});

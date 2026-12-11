@@ -75,17 +75,23 @@ test('AC-1 edge E-2: duplicate email shows error', async ({ page }) => {
   // Wait for success state
   await expect(page.getByRole('heading', { name: /welcome.*wildcat/i })).toBeVisible({ timeout: 10_000 });
 
-  // Try to register again with the same email
+  // Try to register again with the same email. This browser is now signed in, so the page
+  // remounts once its session read resolves the owner (#147); type only after that read.
+  const ownerRead = page.waitForResponse(async (r) =>
+    r.url().includes('/api/auth/get-session') && (await r.json().catch(() => null))?.user?.email === email);
   await page.goto(`${BASE}/register`);
+  await ownerRead;
   await page.getByTestId('auth-email').fill(email);
   await page.getByTestId('auth-handle').fill(`other_${ts()}`);
   await page.getByTestId('auth-password').fill('Password123!');
   await page.getByTestId('auth-confirm').fill('Password123!');
   await page.getByTestId('auth-terms').check();
+  const retry = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-up/email'));
   await page.getByTestId('auth-submit').click();
+  expect((await retry).status()).toBeGreaterThanOrEqual(400);
 
-  // An error alert should appear
-  await expect(page.getByRole('alert')).toBeVisible({ timeout: 8_000 });
+  // The server's rejection is shown. Next's empty route announcer also has role="alert".
+  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible({ timeout: 8_000 });
 });
 
 // Passwords don't match → client-side validation

@@ -10,6 +10,10 @@ on:
   push:
     branches: [dev, main]
     paths-ignore: ['docs/**', '**/*.md']
+  schedule:
+    # Weekly dependency audit (Mon 03:17 UTC): advisories land without a push,
+    # and an audit that only runs on push/PR stayed red unnoticed for weeks.
+    - cron: '17 3 * * 1'
   workflow_dispatch:
     inputs:
       full:
@@ -28,6 +32,7 @@ permissions:
 jobs:
   verify:
     name: lint · typecheck · unit tests
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

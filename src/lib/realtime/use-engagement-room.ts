@@ -26,6 +26,7 @@ import { SEND_TIMEOUT, SOCKET_UNAVAILABLE } from "./engagement-error";
 import {
   emptyEngagementState,
   mergeEngagementSnapshot,
+  mergePoll,
   receiptMatchesEpisode,
   type HypeState,
   type LiveChatMessage,
@@ -36,6 +37,7 @@ import {
 export type { HypeState, LiveChatMessage, PinnedTopic, QueueReceipt, UpNextItem } from "./engagement-state";
 
 interface ChatEvent {
+  episodeId: string;
   id: string;
   content: string;
   asBooth?: boolean;
@@ -63,12 +65,6 @@ function toChatMessage(event: ChatEvent): LiveChatMessage {
     time: formatTime(event.createdAt),
     variant: event.asBooth ? "booth" : undefined,
   };
-}
-
-function mergePoll(polls: PollResponseDto[], next: PollResponseDto) {
-  const index = polls.findIndex((poll) => poll.id === next.id);
-  if (index === -1) return [next, ...polls];
-  return polls.map((poll) => (poll.id === next.id ? next : poll));
 }
 
 export function useEngagementRoom(
@@ -168,7 +164,15 @@ export function useEngagementRoom(
     let joinVersion = 0;
     let cancelJoin: (() => void) | undefined;
 
+    // Older gateways omit the episode on some events. Recover from the
+    // current episode endpoint instead of guessing which room sent them.
+    function matchesEpisode(event: {episodeId?: string} | null) {
+      if (!event?.episodeId) void refetchSnapshot();
+      return event?.episodeId === episodeId;
+    }
+
     function onChatNew(event: ChatEvent) {
+      if (event.episodeId !== episodeId) return;
       markLiveEvent({ id: event.id });
       updateState((current) => {
         if (current.messages.some((message) => message.id === event.id)) return current;
@@ -176,7 +180,8 @@ export function useEngagementRoom(
       });
     }
 
-    function onChatHidden(event: { id: string }) {
+    function onChatHidden(event: { id: string; episodeId?: string }) {
+      if (!matchesEpisode(event)) return;
       markLiveEvent({ id: event.id, removed: true });
       updateState((current) => ({
         ...current,
@@ -195,7 +200,8 @@ export function useEngagementRoom(
       }
     }
 
-    function onQueueUpNext() {
+    function onQueueUpNext(event: { episodeId?: string }) {
+      if (event?.episodeId && event.episodeId !== episodeId) return;
       // Acceptance order is not submission order, and an event cannot refill
       // the fifth slot after a removal. Recover the complete public list.
       void refetchSnapshot();
@@ -204,7 +210,8 @@ export function useEngagementRoom(
       if (event.episodeId === episodeId) void refetchSnapshot();
     }
 
-    function onPollUpdated(event: PollResponseDto) {
+    function onPollUpdated(event: PollResponseDto & { episodeId?: string }) {
+      if (!matchesEpisode(event)) return;
       markLiveEvent({ id: event.id });
       updateState((current) => ({
         ...current,
@@ -221,7 +228,8 @@ export function useEngagementRoom(
       updateState((current) => ({ ...current, hype: { ...event, stale: false } }));
     }
 
-    function onTopicPinned(event: PinnedTopic | null) {
+    function onTopicPinned(event: (PinnedTopic & { episodeId?: string }) | null) {
+      if (!matchesEpisode(event)) return;
       markLiveEvent({ scalar: "pin" });
       updateState((current) => ({ ...current, pinnedTopic: activePin(event) }));
     }
@@ -343,6 +351,7 @@ export function useEngagementRoom(
     },
     onSuccess: ({ targetEpisodeId, pollId, optionId, result }, _variables, scope) => {
       if (scope !== activeScope.current) return;
+      markLiveEvent({ id: pollId });
       setStoredState((current) =>
         current.episodeId === targetEpisodeId
           ? {

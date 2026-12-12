@@ -3,6 +3,7 @@ import type { EpisodeEngagementSnapshotDto, PollResponseDto } from "@/lib/api/mo
 import {
   emptyEngagementState,
   mergeEngagementSnapshot,
+  mergePoll,
   receiptMatchesEpisode,
 } from "./engagement-state";
 
@@ -188,4 +189,25 @@ it('does not preserve hype when only a pin event arrived during recovery', () =>
 it('does not resurrect an already expired pin from a delayed snapshot',()=>{
  const snap=snapshot();snap.pinnedTopic!.expiresAt='2000-01-01T00:00:00Z';
  expect(mergeEngagementSnapshot(emptyEngagementState('episode-a'),snap).pinnedTopic).toBeNull();
+});
+
+describe('poll response ordering', () => {
+  const launched = {...poll('poll-1', 'Favourite track?'), isActive: true, totalVotes: 0};
+  const voted = {...launched, totalVotes: 2};
+  const closed = {...voted, isActive: false};
+
+  it('accepts votes and closure but never lets older results roll them back', () => {
+    expect(mergePoll([launched], voted)).toEqual([voted]);
+    expect(mergePoll([voted], launched)).toEqual([voted]);
+    expect(mergePoll([voted], closed)).toEqual([closed]);
+    expect(mergePoll([closed], voted)).toEqual([closed]);
+    expect(mergePoll([closed], {...launched, id: 'new'})).toEqual([{...launched, id: 'new'}, closed]);
+  });
+
+  it('keeps a closed poll across an older snapshot and accepts newer snapshot totals during a live update', () => {
+    const current = {...emptyEngagementState('episode-a'), livePolls: [closed]};
+    expect(mergeEngagementSnapshot(current, {...snapshot(), polls: [voted]}).livePolls).toEqual([closed]);
+    expect(mergeEngagementSnapshot({...current, livePolls: [launched]}, {...snapshot(), polls: [voted]},
+      {preserveLiveIds: new Set([launched.id])}).livePolls).toEqual([voted]);
+  });
 });

@@ -112,7 +112,8 @@ export function useStreamPresence(
       }));
     }
 
-    function onQueueUpNext() {
+    function onQueueUpNext(event: { episodeId?: string }) {
+      if (event?.episodeId && event.episodeId !== episodeId) return;
       void refreshQueue();
     }
     function onQueueChanged(event: { episodeId: string }) {

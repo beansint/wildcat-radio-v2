@@ -491,3 +491,57 @@ test('AC-W1: handover distinguishes pending, rejected and accepted writes withou
   await expect(page.getByText(/Old chat|Old question|Old pin/)).toHaveCount(0);
   await expect(appAlerts(page)).toHaveCount(0);
 });
+
+test('Review: idle controls cannot overwrite a queued outcome and a later failure clears success', async ({page}) => {
+  const k = await kiosk(page);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/studio/chat', async route => {
+    const {content, expectedEpisodeId} = route.request().postDataJSON();
+    if (content === 'First') await gate;
+    if (content === 'Rejected') return json(route, {message: 'The show changed.'}, 409);
+    return json(route, {episodeId: expectedEpisodeId, id: content, content, asBooth: true, createdAt: iso(0)});
+  });
+  await page.goto('/studio');
+  await page.getByTestId('studio-seg-console').click();
+  const chat = page.getByTestId('studio-chat-input');
+  await chat.fill('First');
+  const sent = page.waitForRequest('**/api/studio/chat');
+  await chat.press('Enter');
+  await sent;
+  await expect(chat).not.toBeEditable();
+  await expect(chat).toBeFocused();
+  k.setToday(idleToday([]));
+  k.socket.emit('episode:ended', {episodeId: EPISODE});
+  await expect(page.getByTestId('studio-console-idle')).toBeVisible();
+  for (const control of [chat, page.getByTestId('studio-poll-question'), page.locator('#studio-poll-options'), page.getByTestId('studio-pin-text'), page.locator('#studio-pin-auto-expire')]) {
+    await expect(control).toBeDisabled();
+  }
+  const next = openEpisodeToday();
+  next.episode = {...next.episode as object, id: 'next-episode'};
+  k.setToday(next);
+  k.socket.emit('episode:started', {episodeId: 'next-episode'});
+  await expect(chat).toBeEditable();
+  release();
+  await expect(page.getByTestId('studio-chat-handover')).toContainText('accepted');
+  await chat.fill('Second');
+  await chat.press('Enter');
+  await expect(page.getByText('Booth chat posted.')).toBeVisible();
+  await chat.fill('Rejected');
+  await chat.press('Enter');
+  await expect(appAlerts(page)).toContainText('The show changed.');
+  await expect(page.getByText('Booth chat posted.')).toHaveCount(0);
+  await expect(chat).toHaveValue('Rejected');
+  await expect(chat).toBeFocused();
+});
+
+test('Review: legacy hide removes booth chat even if the snapshot is unavailable', async ({page}) => {
+  const k = await kiosk(page, {recentChat: [{id:'legacy', episodeId:EPISODE, content:'Remove this', asBooth:true, createdAt:iso(0)}]});
+  await page.goto('/studio');
+  await page.getByTestId('studio-seg-console').click();
+  const feed = page.getByTestId('studio-chat-feed');
+  await expect(feed).toContainText('Remove this');
+  await page.route('**/api/episodes/*/engagement-snapshot', route => json(route, {}, 503));
+  k.socket.emit('chat:hidden', {id:'legacy'});
+  await expect(feed).not.toContainText('Remove this');
+});

@@ -298,3 +298,17 @@ test('Handover: delayed vote success keeps the latest closed poll and my selecti
   await expect(first).toBeDisabled();
   await expect(poll).toContainText('Poll closed · 2 votes');
 });
+
+test('Review: legacy hide removes listener chat during a snapshot outage', async ({page}) => {
+  await mockVerifiedListener(page);
+  await mockEngagement(page, [{id:'legacy', content:'Remove this', asBooth:true, createdAt:new Date().toISOString()}]);
+  const socket = await mockSocket(page);
+  await mockManifest(page, manifestBody());
+  await page.goto('/listen');
+  const feed = page.getByTestId('engagement-chat-feed');
+  await expect(feed).toContainText('Remove this');
+  await expect.poll(() => socket.received().some(e => e.event === 'episode:join')).toBe(true);
+  await page.route('**/api/episodes/*/engagement-snapshot', route => json(route, {}, 503));
+  socket.emit('chat:hidden', {id:'legacy'});
+  await expect(feed).not.toContainText('Remove this');
+});

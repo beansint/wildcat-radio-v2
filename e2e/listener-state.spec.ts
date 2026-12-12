@@ -1,15 +1,18 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { manifestBody, mockEngagement, mockSocket } from './_live-path-mocks';
 import { attachConsoleGuard } from "./_console";
 import { API_BASE, execBackendTsx } from './_fixtures';
 
-const LIVE_MANIFEST = {
+const LIVE_MANIFEST = manifestBody({
+  showId: null,
+  showName: null,
   status: "LIVE",
   reason: null,
   type: "hls",
   url: "/test-live.m3u8",
   dj: ["DJ Test"],
   episodeId: "listener-state-episode-a",
-};
+});
 
 test.beforeEach(async ({ page }) => {
   // These IDs belong only to this file's synthetic manifests. The actual
@@ -40,6 +43,7 @@ async function manifest(page: Page, body: unknown, status = 200) {
 
 test("#64: OFF_AIR contains no fabricated live metadata", async ({ page }, testInfo) => {
   const consoleGuard = attachConsoleGuard(page);
+  await mockSocket(page);
   await manifest(page, {
     status: "OFF_AIR",
     reason: "PUBLICATION_STALE",
@@ -65,6 +69,7 @@ test("#64: OFF_AIR contains no fabricated live metadata", async ({ page }, testI
 
 test("#64: API failure is unavailable, not genuine OFF_AIR", async ({ page }, testInfo) => {
   const consoleGuard = attachConsoleGuard(page);
+  await mockSocket(page);
   await manifest(page, { message: "unavailable" }, 503);
   await page.goto("/listen");
 
@@ -89,6 +94,7 @@ test("#64: API failure is unavailable, not genuine OFF_AIR", async ({ page }, te
 // W-E1). A sustained outage — 30 s without a good poll — still clears it.
 test("#64: a sustained manifest outage clears prior LIVE data and stops playback", async ({ page }) => {
   test.setTimeout(120_000);
+  await mockSocket(page);
   let unavailable = false;
   await page.route("**/api/stream/manifest", (route) =>
     unavailable
@@ -103,25 +109,7 @@ test("#64: a sustained manifest outage clears prior LIVE data and stops playback
           body: JSON.stringify(LIVE_MANIFEST),
         }),
   );
-  await page.route("**/api/episodes/*/polls", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
-  );
-  // Late-joiner recovery fetches the engagement snapshot for the (stubbed)
-  // episode; without a stub the API 404s and trips the console guard.
-  await page.route("**/api/episodes/*/engagement-snapshot", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        episodeId: "e2e-live-episode",
-        chat: [],
-        polls: [],
-        pinnedTopic: null,
-        hype: { count: 0, trend: "steady" },
-        upNext: [],
-      }),
-    }),
-  );
+  await mockEngagement(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "null" }),
   );
@@ -171,6 +159,7 @@ test("#64: a sustained manifest outage clears prior LIVE data and stops playback
 });
 
 test("#64: an episode-A submission cannot toast or close episode B", async ({ page }) => {
+  const socket = await mockSocket(page);
   let currentManifest = LIVE_MANIFEST;
   let releaseSubmission!: () => void;
   let submissionStarted!: () => void;
@@ -211,25 +200,7 @@ test("#64: an episode-A submission cannot toast or close episode B", async ({ pa
       }),
     }),
   );
-  await page.route("**/api/episodes/*/polls", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
-  );
-  // Late-joiner recovery fetches the engagement snapshot for the (stubbed)
-  // episode; without a stub the API 404s and trips the console guard.
-  await page.route("**/api/episodes/*/engagement-snapshot", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        episodeId: "e2e-live-episode",
-        chat: [],
-        polls: [],
-        pinnedTopic: null,
-        hype: { count: 0, trend: "steady" },
-        upNext: [],
-      }),
-    }),
-  );
+  await mockEngagement(page);
   await page.route("**/api/episodes/listener-state-episode-a/queue", async (route) => {
     submissionStarted();
     await submissionGate;
@@ -251,6 +222,7 @@ test("#64: an episode-A submission cannot toast or close episode B", async ({ pa
     dj: ["DJ Episode B"],
     episodeId: "listener-state-episode-b",
   };
+  socket.emit("stream:manifest", currentManifest);
   await expect(page.getByTestId("now-playing")).toHaveText("DJ Episode B", {
     timeout: 20_000,
   });
@@ -265,26 +237,9 @@ test("#64: an episode-A submission cannot toast or close episode B", async ({ pa
 
 test("#64: cancelling while the HLS manifest is pending never starts late audio", async ({ page }, testInfo) => {
   const consoleGuard = attachConsoleGuard(page);
+  await mockSocket(page);
   await manifest(page, LIVE_MANIFEST);
-  await page.route("**/api/episodes/*/polls", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
-  );
-  // Late-joiner recovery fetches the engagement snapshot for the (stubbed)
-  // episode; without a stub the API 404s and trips the console guard.
-  await page.route("**/api/episodes/*/engagement-snapshot", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        episodeId: "e2e-live-episode",
-        chat: [],
-        polls: [],
-        pinnedTopic: null,
-        hype: { count: 0, trend: "steady" },
-        upNext: [],
-      }),
-    }),
-  );
+  await mockEngagement(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "null" }),
   );

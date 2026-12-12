@@ -10,6 +10,7 @@ const MOCKED_SPECS = [
   'realtime-recovery.spec.ts',
   'private-history-recovery.spec.ts',
   'live-path-listener.spec.ts',
+  'live-path-kiosk.spec.ts',
   'player-live-states.spec.ts',
 ];
 

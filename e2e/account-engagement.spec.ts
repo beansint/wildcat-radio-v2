@@ -296,8 +296,12 @@ test("AC-13: listener and booth focus preserve reading position, keyboard jump w
     for (const [page, focusName, feedId] of [[listener, "Focus live chat", "engagement-chat-feed"], [studio, "Focus booth chat", "studio-chat-feed"]] as const) {
       await page.getByRole("button", { name: focusName, exact: true }).click();
       const feed = page.getByTestId("chat-focus-dialog").getByTestId(feedId);
+      // Admission and the chat snapshot can finish after the dialog opens.
+      // A scroll against the empty placeholder leaves the reader following live.
+      await expect(feed).toContainText("Earlier message 64");
       await feed.evaluate(el => { el.scrollTop = 20; el.dispatchEvent(new Event("scroll")); });
       const before = await feed.evaluate(el => el.scrollTop);
+      expect(before).toBe(20);
       const sent = await broadcast.stationPost("studio/chat", { content: `New message while reading ${feedId}` });
       expect(sent.ok(), await sent.text()).toBe(true);
       const jump = page.getByTestId("chat-focus-dialog").getByTestId("chat-new-messages");
@@ -332,4 +336,46 @@ test("AC-13: listener and booth focus preserve reading position, keyboard jump w
     await dialog.getByRole("button", { name: "Exit focus mode" }).click();
     await expect(listener.getByRole("button", { name: "Focus live chat", exact: true })).toBeFocused();
   } finally { await Promise.allSettled([listenerContext?.close(), boothContext?.close()]); await broadcast.cleanup(); user?.cleanup(); }
+});
+
+test("AC-W1: a delayed booth message rejected across a real handover leaves the next draft intact", async ({page, request}) => {
+  const broadcast = await startIntegrityBroadcast(request);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const chatUrl = api("studio/chat");
+  try {
+    await unlockLiveStudio(page, broadcast);
+    // Hold only transport. The live server must reject the original body.
+    await page.route(chatUrl, async route => {
+      await gate;
+      await route.continue();
+    });
+    const chat = page.getByTestId("studio-chat-input");
+    const sent = page.waitForRequest(chatUrl);
+    await chat.fill("Message for the first show");
+    await chat.press("Enter");
+    expect((await sent).postDataJSON().expectedEpisodeId).toBe(broadcast.episodeId);
+    await endBroadcast(broadcast);
+    await expect(page.getByTestId("studio-console-idle")).toBeVisible();
+    const next = await broadcast.stationPost("studio/time-in", {rosterId: broadcast.stationId});
+    expect(next.ok()).toBe(true);
+    const nextId = (await next.json()).episodeId;
+    expect(nextId).not.toBe(broadcast.episodeId);
+    await expect(chat).toBeEnabled();
+    await expect(chat).toHaveValue("");
+    await chat.fill("Message for the next show");
+    const notice = page.getByTestId("studio-chat-handover");
+    await expect(notice).toContainText("pending");
+    const response = page.waitForResponse(chatUrl);
+    release();
+    expect((await response).status()).toBe(409);
+    await expect(notice).toContainText("rejected");
+    await expect(chat).toHaveValue("Message for the next show");
+    await expect(chat).toBeFocused();
+    expect(localDb<number>(`return p.chatMessage.count({where:{episodeId:{in:${JSON.stringify([broadcast.episodeId, nextId])}}}});`)).toBe(0);
+  } finally {
+    release();
+    await page.goto("about:blank");
+    await broadcast.cleanup();
+  }
 });

@@ -34,3 +34,9 @@ Frontend source rules: AGENTS.md; existing shadcn primitives and wc tokens; exis
 Verification evidence and selectors are recorded in qa-log.md alongside the canonical backend matrix. Generated DTOs come from backend OpenAPI. No remote database fixtures were used.
 
 CI also identified existing dependency advisories. The implementation includes the minimum Next 16.4.1 security update and aligned Vitest 4.1.12 tooling; the existing ESLint compatibility patch remains unchanged. Final acceptance runs use these patched dependencies.
+
+## Broadcast handover follow-up
+
+- AC-W1. Studio sends the displayed episode ID on booth chat, poll creation and pins. While the show stays open, a rejected write keeps its draft and displays the error. At handover, clear the form and announce whether the old action was pending, accepted, rejected or unconfirmed, or an unsent draft was cleared. Keep old content and error bodies out of the new show.
+- AC-W2. Late events from a previous show cannot update the current listener or Studio view.
+- AC-W3. A delayed vote or launch response cannot reopen a closed poll or reduce its vote count.

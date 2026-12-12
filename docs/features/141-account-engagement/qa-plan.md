@@ -27,3 +27,8 @@ without waiting for CI or another full run. Record original failures and focused
 qa-log.md. Keep heavyweight builds/Jest separate from browser runs on memory-constrained
 Windows hosts. Clean owned fixtures even when setup or assertions fail; preserve failed-run
 evidence before creating a fresh local database.
+
+## Broadcast handover follow-up
+
+4. AC-W1 to AC-W3. Exercise the three Studio submits, switch shows, inject delayed events, then close a poll before the vote response arrives. Check visible state and keyboard controls.
+5. AC-W1. Hold chat, pin and poll responses through a handover. Submit a new message, edit all three drafts, then deliver the old replies while chat has focus. Check each outcome, unchanged new drafts and Escape focus restoration. Also end a show with an already rejected draft and two unsent edits.

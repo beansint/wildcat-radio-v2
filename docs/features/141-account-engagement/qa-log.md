@@ -60,3 +60,31 @@ Listener/player snapshot reads now use one shared per-episode coordinator. Dupli
 Before the fix, four coordinator regressions failed under the extracted uncoordinated behavior. After the fix, 30/30 focused units passed across snapshot requests, presence admission, engagement-state merging and snapshot recovery. The nine coordinator tests passed again after completing the typed API fixture; frontend typecheck and changed-file ESLint passed. Paired API compile also passed. Logs: workspace `.agent/account-engagement/review-{snapshot-green,snapshot-final,web-types,web-lint,auth-green,api-build}.log`. No full browser/unit/integration suites or live provider checks were rerun; the owner authorized focused verification and merge without waiting for CI.
 
 The [focused review-fix ledger](review-fix-results.json) records the source commits and separates this follow-up from the original full-run evidence.
+
+## Broadcast handover follow-up, 2026-12-12
+
+| Case | Result | Evidence |
+| --- | --- | --- |
+| AC-W1 | Pass | [Kiosk cases](../../../e2e/live-path-kiosk.spec.ts) verify the displayed ID on chat, launch and pin, keyboard submission, 409 feedback, keeping the draft on failure, clearing it on turnover and disabling idle controls. |
+| AC-W2 | Pass | [Listener recovery](../../../e2e/realtime-recovery.spec.ts) and kiosk tests deliver previous-show events after turnover. Legacy unscoped poll, hide and topic events trigger a scoped snapshot. |
+| AC-W3 | Pass | Held launch and vote responses until after newer socket closures. Listener and booth kept the poll closed and the newer total. Snapshot and live merge tests use the existing one-way closure and increasing vote counts. |
+
+Three browser races and two unit checks failed before the fix. The production build, typecheck, targeted lint, 107 unit checks and 44 route-mocked Chromium cases passed. The kiosk suite now runs with explicit station time and session fixtures.
+
+Four distinct real-stack cases passed on the final focused runs using Chromium, Next, the local API, Socket.IO, FFmpeg HLS and synthetic accounts on disposable PostgreSQL. [Account engagement](../../../e2e/account-engagement.spec.ts) covered queue handling, history, keyboard jump, Escape focus restoration and mobile chat. [Broadcast integrity](../../../e2e/broadcast-integrity-ui.spec.ts) covered reconnect, moderation, pin expiry, voting, closure, two playing tabs, reload and a new episode. The uncounted observer saw 0, 2, 0 and 1 listeners. Fixture cleanup assertions passed.
+
+The initial focus check scrolled an empty 556px placeholder before chat history loaded. A diagnostic rerun measured 2927px after hydration. The test now waits for the seeded message and verifies the actual scroll position before sending. The repaired focus case and extended observer case passed together without retries. Actual Windows booth hardware and cloud delivery remain untested. Roll out the API before web and Studio.
+
+## Studio draft handover, 2026-12-13
+
+| AC-W1 scenario | Result | [Kiosk regression evidence](../../../e2e/live-path-kiosk.spec.ts) |
+| --- | --- | --- |
+| Handover while writes are pending | Pass | The original case failed because no pending or rejection feedback appeared. Each form now announces its previous outcome separately. Held chat and poll requests returned 409, and the pin succeeded. A new chat submission and all three new drafts survived. |
+| Focused chat | Pass | The rejection appeared inside the dialog. Keyboard focus stayed in the composer, and Escape returned it to the focus button. |
+| Idle and ambiguous results | Pass | A prior rejection stayed distinct from two unsent drafts. Entering idle cleared all three inputs and disabled submit. A delayed 503 was reported as unconfirmed. |
+
+The production build, typecheck, targeted ESLint and seven focused Chromium cases passed. Four of those passed again with stronger checks for pending and final outcomes, idle state and focus. These races used route-mocked HTTP and Socket.IO on loopback with retries off. No database fixtures or live service calls were needed. Session locking during an outstanding write was not exercised in these cases.
+
+### AC-W1 real handover confirmation, 2026-12-13
+
+[Live contract case](../../../e2e/account-engagement.spec.ts) held only the outgoing network request. Real Studio handoff, keyboard submission, time-out, a different time-in, and the server's 409 confirmed the pending and rejected notices. The next draft retained focus and text. Neither episode had a saved message. The real-stack run used Node 22, local PostgreSQL, Next, Nest and Socket.IO.

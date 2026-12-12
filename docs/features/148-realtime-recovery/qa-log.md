@@ -40,3 +40,11 @@ Private-history follow-up RED/GREEN:
 - New targeted browser suite: 5/5 passed, including failed HTTP read recovery and an old A response settling after B signs in. Fresh touched lint/typecheck and socket unit suite 6/6 passed. Final project checks are appended after completion.
 - Healthy turnover RED exposed per-episode readiness losing valid user-room proof (seven reads instead of five); a per-connection WeakSet fixes it. OFF_AIR initial `episodeId:null` admission before the owner loads also has a RED/GREEN regression. Null refreshes the currently scoped history, while string action hints remain episode-filtered.
 - Final private-history suite after the null contract: 5/5 passed (9.7 seconds), including reconnect proof reset. Final fresh touched lint/typecheck and optimized production build passed. The project-wide `pnpm test` rerun after adding private history passed all 425 tests / 53 files, zero lint errors and the same six unrelated baseline warnings.
+
+## Initial transport and listener regression checks, 2026-12-13
+
+Initial session resolution during the lazy Socket.IO import could create a connection, disconnect it and immediately connect again. The new unit case failed on that extra disconnect. The factory now returns a detached socket. The manager opens it once with current cookies and still reconnects on subsequent identity changes.
+
+Five synthetic listener tests now isolate their manifest from real server pushes and use the current snapshot shape. The delayed submission case triggers an explicit episode B push. The sixth case retains its real transport, delayed admission, reconnect and turnover.
+
+Node 22.24.0 passed the production build, typecheck, focused lint and 436 frontend unit tests. Playwright with retries disabled passed 14 cases (six listener-state, seven stream-socket-gating, one real delayed booth handover), 34 kiosk, private-history and realtime recovery cases, and one paired gateway test against a separate production build on ports 3230/3231. The paired test used compiled gateways and scheduled pushes with fixture reads. The playback gate used local FFmpeg HLS. Test-mode budgets do not establish production capacity.

@@ -228,3 +228,73 @@ test('RT-3 controls: successful room admission recovers controls changed while a
   await expect(input).toHaveCount(0);
   await expect(page.getByText('Listener chat is paused by the booth for this episode.').first()).toBeVisible();
 });
+
+const livePoll = {
+  id: 'new-poll', question: 'Choose a track', visibility: 'PUBLIC', isActive: true, totalVotes: 0,
+  options: [{id: 'a', text: 'Alpha', voteCount: 0}, {id: 'b', text: 'Beta', voteCount: 0}],
+};
+
+test('Handover: only the new episode can change listener chat, poll and pin', async ({page}) => {
+  await mockVerifiedListener(page);
+  await mockEngagement(page);
+  const socket = await mockSocket(page);
+  const manifest = await mockManifest(page, manifestBody());
+  await page.goto('/listen');
+  const joined = (id: string) => socket.received().some(e =>
+    e.event === 'episode:join' && (e.payload as {episodeId: string}).episodeId === id);
+  const old = 'live-path-episode';
+  const episodeId = 'next-episode';
+  await expect.poll(() => joined(old)).toBe(true);
+  const next = manifestBody({ episodeId, showName: 'Next show' });
+  manifest.set(next);
+  socket.emit('stream:manifest', next);
+  await expect.poll(() => joined(episodeId)).toBe(true);
+  const chat = {episodeId, id: 'current', asBooth: true, content: 'New show message'};
+  socket.emit('chat:new', chat);
+  socket.emit('topic:pinned', {episodeId, text: 'Current topic'});
+  socket.emit('poll:updated', {...livePoll, episodeId});
+  socket.emit('chat:hidden', {episodeId: old, id: chat.id});
+  socket.emit('chat:new', {...chat, episodeId: old, id: 'old', content: 'Old show message'});
+  socket.emit('topic:pinned', {episodeId: old, text: 'Wrong topic'});
+  socket.emit('poll:updated', {...livePoll, id: 'old', episodeId: old, question: 'Wrong question'});
+  socket.emit('chat:new', {...chat, id: 'last', content: 'Events delivered'});
+  const feed = page.getByTestId('engagement-chat-feed');
+  await expect(feed).toContainText('Events delivered');
+  await expect(feed).not.toContainText('Old show message');
+  await expect(feed).toContainText(chat.content);
+  await expect(page.getByTestId('engagement-pinned-topic')).toContainText('Current topic');
+  await expect(page.getByTestId('engagement-poll')).toContainText(livePoll.question);
+  socket.emit('chat:hidden', {episodeId, id: chat.id});
+  await expect(feed).not.toContainText(chat.content);
+});
+
+test('Handover: delayed vote success keeps the latest closed poll and my selection', async ({page}) => {
+  await mockVerifiedListener(page);
+  await mockEngagement(page);
+  const socket = await mockSocket(page);
+  const episodeId = 'live-path-episode';
+  await mockManifest(page, manifestBody());
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const voted = {...livePoll, totalVotes: 1, options: [{...livePoll.options[0], voteCount: 1}, livePoll.options[1]]};
+  await page.route('**/api/polls/*/vote', async route => {
+    await held;
+    await json(route, voted);
+  });
+  await page.goto('/listen');
+  await expect.poll(() => socket.received().some(e => e.event === 'episode:join')).toBe(true);
+  socket.emit('poll:updated', {...livePoll, episodeId});
+  const first = page.getByTestId('engagement-poll-option').first();
+  const sent = page.waitForRequest('**/api/polls/*/vote');
+  await first.press('Enter');
+  await sent;
+  const closed = {...voted, episodeId, isActive: false, totalVotes: 2,
+    options: [voted.options[0], {...voted.options[1], voteCount: 1}]};
+  socket.emit('poll:updated', closed);
+  const poll = page.getByTestId('engagement-poll');
+  await expect(poll).toContainText('Poll closed · 2 votes');
+  release();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toBeDisabled();
+  await expect(poll).toContainText('Poll closed · 2 votes');
+});

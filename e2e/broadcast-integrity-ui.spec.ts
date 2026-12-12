@@ -1,7 +1,8 @@
 import { expect, test, type Page, type BrowserContext, type APIRequestContext } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
-import { apiLoginAs } from './_fixtures';
+import { io } from 'socket.io-client';
+import { API_BASE, apiLoginAs } from './_fixtures';
 
 import { assertIntegrityCleanup, startIntegrityBroadcast as startLocalBroadcast, api, endBroadcast, episodeRows, localDb, loginIntegrityAs as loginAs, play, seedStaffEpisodes, unlockLiveStudio } from './_broadcast-integrity';
 
@@ -257,12 +258,21 @@ test('AC-2 (integrity AC-6): FE-BI-4: real playing tabs and reload share only th
   let broadcast = await startLocalBroadcast(request);
   let second: Page | undefined;
   let firstIdentity = '';
+  const observer = io(API_BASE, { transports: ['websocket'], autoConnect: false });
+  let audience: {episodeId: string | null; listeners: number} | undefined;
+  observer.on('connect', () => observer.emit('stream:observe'));
+  observer.on('stream:audience', value => { audience = value; });
+  const expectCount = (listeners: number) =>
+    expect.poll(() => audience).toEqual({episodeId: broadcast.episodeId, listeners});
   try {
+    observer.connect();
+    await expectCount(0);
     await page.goto('/listen');
     await play(page);
     second = await context.newPage();
     await second.goto('/listen');
     await play(second);
+    await expectCount(2);
     await expect.poll(() => episodeRows(broadcast.episodeId).sessions.filter(s => s.endedAt === null).length).toBe(2);
     let rows = episodeRows(broadcast.episodeId).sessions;
     expect(new Set(rows.map(s => s.anonId)).size).toBe(1);
@@ -277,14 +287,17 @@ test('AC-2 (integrity AC-6): FE-BI-4: real playing tabs and reload share only th
     await page.goto('about:blank');
     await second.close();
     second = undefined;
+    await expectCount(0);
     await endBroadcast(broadcast);
     await broadcast.cleanup();
     broadcast = await startLocalBroadcast(request);
     await page.goto('/listen');
     await play(page);
     await expect.poll(() => episodeRows(broadcast.episodeId).sessions.length).toBeGreaterThan(0);
+    await expectCount(1);
     expect(episodeRows(broadcast.episodeId).sessions[0].anonId).not.toBe(firstIdentity);
   } finally {
+    observer.disconnect();
     await page.goto('about:blank');
     await second?.close();
     await broadcast.cleanup();

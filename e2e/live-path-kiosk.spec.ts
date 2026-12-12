@@ -61,6 +61,8 @@ interface KioskOptions {
 async function kiosk(page: Page, options: KioskOptions = {}) {
   await page.clock.install({ time: T0 });
   const socket = await mockSocket(page);
+  // The shared socket identity provider also reads the listener session.
+  await page.route('**/api/auth/get-session', route => json(route, null));
   let today: Today | number = options.today ?? openEpisodeToday();
   let session: unknown = options.session ?? { active: true, label: 'Booth PC' };
   let recentChat = options.recentChat ?? [];
@@ -126,6 +128,7 @@ test.describe('live-path kiosk', () => {
     k.socket.emit('episode:started', {episodeId: 'next-episode'});
     await expect.poll(() => k.socket.received().some(event => event.event === 'episode:join' && (event.payload as {episodeId: string}).episodeId === 'next-episode')).toBe(true);
     release?.();
+    await expect(page.getByTestId('studio-poll-handover')).toContainText(fails ? /could not be confirmed/i : /accepted/i);
     await expect(page.getByRole('button', {name: 'Launch poll'})).toBeEnabled();
     await expect(page.getByTestId('studio-poll-late-old')).toHaveCount(0);
     await expect(page.getByText(/OLD_EPISODE_ACTION_FAILED/)).toHaveCount(0);
@@ -342,4 +345,149 @@ test.describe('live-path schedule delete guard', () => {
     await expect(page.getByTestId('show-save')).toBeEnabled();
     await expect(page.getByTestId('show-delete')).toBeEnabled();
   });
+});
+
+test('Handover: studio binds writes to the displayed show and ignores stale replies and events', async ({page}) => {
+  const k = await kiosk(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const poll = {id: 'launch', question: 'Choose a track', isActive: true, options: [], totalVotes: 0, visibility: 'PUBLIC'};
+  const chat = {id: 'message', content: 'From the booth', asBooth: true, episodeId: EPISODE, createdAt: iso(0)};
+  await page.route('**/api/studio/polls', async route => {
+    await held;
+    await json(route, poll);
+  });
+  await page.route('**/api/studio/chat', route => json(route, chat));
+  await page.route('**/api/studio/pin', route => json(route, {text: 'On the air', episodeId: EPISODE, expiresAtEpisodeEnd: true}));
+  await page.goto('/studio');
+  await page.getByTestId('studio-seg-console').click();
+  await expect.poll(() => k.snapshotRequests()).toBeGreaterThan(0);
+  const posted = page.waitForRequest('**/api/studio/chat');
+  await page.getByTestId('studio-chat-input').fill(chat.content);
+  await page.getByTestId('studio-chat-submit').click();
+  expect.soft((await posted).postDataJSON().expectedEpisodeId).toBe(EPISODE);
+  await expect(page.getByTestId('studio-chat-feed')).toContainText(chat.content);
+  const pinned = page.waitForRequest('**/api/studio/pin');
+  await page.getByTestId('studio-pin-text').fill('On the air');
+  await page.getByTestId('studio-pin-submit').click();
+  expect.soft((await pinned).postDataJSON().expectedEpisodeId).toBe(EPISODE);
+  await expect(page.getByTestId('studio-pinned-topic')).toHaveText('On the air');
+  const launched = page.waitForRequest('**/api/studio/polls');
+  await page.getByTestId('studio-poll-question').fill(poll.question);
+  const launch = page.getByTestId('studio-poll-submit');
+  await launch.click();
+  expect.soft((await launched).postDataJSON().expectedEpisodeId).toBe(EPISODE);
+  k.socket.emit('chat:hidden', {episodeId: 'other', id: chat.id});
+  k.socket.emit('chat:new', {...chat, episodeId: 'other', id: 'old', content: 'Old show message'});
+  k.socket.emit('topic:pinned', {episodeId: 'other', text: 'Wrong topic'});
+  k.socket.emit('poll:updated', {...poll, id: 'old', episodeId: 'other'});
+  k.socket.emit('poll:updated', {...poll, episodeId: EPISODE, isActive: false, totalVotes: 2});
+  const card = page.getByTestId('studio-poll-launch');
+  await expect(card).toContainText('Closed');
+  release();
+  await expect(launch).toBeEnabled();
+  await expect(card).toContainText('Closed');
+  await expect(card).toContainText('2 votes');
+  await expect(page.getByTestId('studio-poll-old')).toHaveCount(0);
+  await expect(page.getByTestId('studio-chat-feed')).not.toContainText('Old show message');
+  await expect(page.getByTestId('studio-chat-feed')).toContainText(chat.content);
+  await expect(page.getByTestId('studio-pinned-topic')).toHaveText('On the air');
+});
+
+test('Handover: rejected booth post remains a draft only until the displayed show ends', async ({page}) => {
+  const k = await kiosk(page);
+  await page.route('**/api/studio/chat', route => json(route, {message: 'The show changed. Refresh the console.'}, 409));
+  await page.goto('/studio');
+  await page.getByTestId('studio-seg-console').click();
+  const input = page.getByTestId('studio-chat-input');
+  await input.fill('For the previous show');
+  await input.press('Enter');
+  await expect(appAlerts(page)).toContainText('The show changed');
+  await expect(input).toHaveValue('For the previous show');
+  await page.getByTestId('studio-poll-question').fill('Old poll');
+  await page.getByTestId('studio-pin-text').fill('Old topic');
+  k.setToday(idleToday([]));
+  k.socket.emit('episode:ended', {episodeId: EPISODE});
+  await expect(page.getByTestId('studio-console-idle')).toBeVisible();
+  await expect(page.getByTestId('studio-chat-handover')).toContainText(/rejected/i);
+  for (const action of ['poll', 'pin']) {
+    await expect(page.getByTestId(`studio-${action}-handover`)).toContainText(/nothing was sent/i);
+  }
+  for (const field of ['studio-chat-input', 'studio-poll-question', 'studio-pin-text']) {
+    await expect(page.getByTestId(field)).toHaveValue('');
+  }
+  for (const button of ['studio-chat-submit', 'studio-poll-submit', 'studio-pin-submit']) {
+    await expect(page.getByTestId(button)).toBeDisabled();
+  }
+});
+
+test('AC-W1: handover distinguishes pending, rejected and accepted writes without carrying drafts over', async ({page}) => {
+  const k = await kiosk(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/studio/chat', async route => {
+    if (route.request().postDataJSON().expectedEpisodeId === 'next-episode') {
+      return json(route, {id: 'new', content: 'New chat', episodeId: 'next-episode', asBooth: true, createdAt: iso(0)});
+    }
+    await held;
+    return json(route, {message: 'The show changed. Refresh Studio before submitting.'}, 409);
+  });
+  await page.route('**/api/studio/polls', async route => {
+    await held;
+    return json(route, {message: 'The show changed. Refresh Studio before submitting.'}, 409);
+  });
+  await page.route('**/api/studio/pin', async route => {
+    await held;
+    return json(route, {text: 'Old pin', episodeId: EPISODE, expiresAtEpisodeEnd: false});
+  });
+
+  await page.goto('/studio');
+  await page.getByTestId('studio-seg-console').click();
+  await expect.poll(() => k.snapshotRequests()).toBeGreaterThan(0);
+  const chat = page.getByTestId('studio-chat-input');
+  const pin = page.getByTestId('studio-pin-text');
+  const poll = page.getByTestId('studio-poll-question');
+  await chat.fill('Old chat');
+  await chat.press('Enter');
+  await pin.fill('Old pin');
+  await page.getByTestId('studio-pin-submit').click();
+  await poll.fill('Old question');
+  await page.getByTestId('studio-poll-submit').click();
+  for (const action of ['chat', 'poll', 'pin']) {
+    await expect(page.getByTestId(`studio-${action}-submit`)).toBeDisabled();
+  }
+
+  const next = openEpisodeToday();
+  next.episode = {...next.episode as object, id: 'next-episode'};
+  next.todayShows = [show({id: 'next-episode', status: 'ON_AIR', showName: 'Next show'})];
+  k.setToday(next);
+  k.socket.emit('episode:started', {episodeId: 'next-episode'});
+  await expect(page.getByTestId('studio-console-show')).toHaveText('Next show');
+  for (const field of [chat, poll, pin]) await expect(field).toHaveValue('');
+  const outcome = (action: string) => page.getByTestId(`studio-${action}-handover`);
+  for (const action of ['chat', 'poll', 'pin']) {
+    await expect(outcome(action)).toHaveRole('status');
+    await expect(outcome(action)).toContainText(/pending/i);
+  }
+
+  await chat.fill('New chat');
+  await chat.press('Enter');
+  await expect(page.getByTestId('studio-chat-feed')).toContainText('New chat');
+  await poll.fill('New question');
+  await pin.fill('New topic');
+  const focus = page.getByRole('button', {name: 'Focus booth chat'});
+  await focus.click();
+  await chat.fill('Next draft');
+  release();
+  await expect(page.getByTestId('chat-focus-dialog').getByTestId('studio-chat-handover')).toContainText(/rejected/i);
+  await expect(chat).toBeFocused();
+  await chat.press('Escape');
+  await expect(focus).toBeFocused();
+  await expect(outcome('poll')).toContainText(/rejected/i);
+  await expect(outcome('pin')).toContainText(/accepted/i);
+  await expect(chat).toHaveValue('Next draft');
+  await expect(poll).toHaveValue('New question');
+  await expect(pin).toHaveValue('New topic');
+  await expect(page.getByText(/Old chat|Old question|Old pin/)).toHaveCount(0);
+  await expect(appAlerts(page)).toHaveCount(0);
 });

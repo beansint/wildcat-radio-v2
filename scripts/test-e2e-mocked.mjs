@@ -31,6 +31,7 @@ const env = Object.fromEntries(
 Object.assign(env, {
   NEXT_PUBLIC_API_URL: api,
   NEXT_PUBLIC_SITE_URL: site,
+  NEXT_PUBLIC_STATION_UTC_OFFSET_MINUTES: process.env.NEXT_PUBLIC_STATION_UTC_OFFSET_MINUTES ?? '480',
   PLAYWRIGHT_API_URL: api,
   PLAYWRIGHT_BASE_URL: site,
   DATABASE_URL: `postgresql://localhost:5432/${database}`,

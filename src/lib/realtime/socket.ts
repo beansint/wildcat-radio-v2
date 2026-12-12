@@ -60,12 +60,13 @@ export class SocketLeaseManager<T extends Disconnectable> {
     if (this.socket) return Promise.resolve(this.socket);
     if (this.connecting) return this.connecting;
 
-    const createdFor = this.identity;
     this.connecting = this.create().then(
       (socket) => {
         this.socket = socket;
         this.connecting = null;
-        if (createdFor !== this.identity) { socket.disconnect(); socket.connect?.(); }
+        // The factory returns a detached transport. Start one handshake with
+        // the latest cookies, even when identity changed during the lazy import.
+        socket.connect?.();
         this.disconnectIfIdle();
         return socket;
       },
@@ -99,7 +100,7 @@ async function createSocket(): Promise<Socket> {
   const socket = io(resolveSocketUrl(process.env.NEXT_PUBLIC_API_URL), {
     transports: ["websocket"],
     withCredentials: true,
-    autoConnect: true,
+    autoConnect: false,
   });
   socket.on("connect", () => privateAdmissions.delete(socket));
   socket.on("disconnect", () => privateAdmissions.delete(socket));

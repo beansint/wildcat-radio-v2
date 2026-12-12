@@ -94,3 +94,7 @@ The production build, typecheck, targeted ESLint and seven focused Chromium case
 Three new Chromium regressions failed on d17b59e. Both legacy hide cases retained moderated content when the snapshot endpoint failed. The booth also accepted edits while a write was pending. The repaired code removes a hidden ID immediately, marks any in-flight snapshot and still rejects explicitly mismatched episodes. The studio disables idle editing. A pending chat is read-only and keeps keyboard focus. A new submission clears the previous success status.
 
 On Node 22 the route-mocked suite passed 48/48. After refining keyboard focus, the production build and nine targeted Playwright cases passed, including eight mocked cases and a live 409 across two shows on disposable PostgreSQL with local Nest and Next. The real test waits for the idle panel to disappear before entering the new draft. Focused lint and 108 unit tests passed. A detached TanStack mutation held for 180 ms scheduled 144 zero-delay timers with the old interval and none with the new 30-second interval.
+
+### PR #167 second review
+
+The three new Chromium cases failed at 2bacb7e. Both scoped and legacy hides now survive delayed booth responses and socket replay. Poll fields remain read-only during submission and retain focus after a 409. Validation clears stale success feedback before a request can start. The production build, 51 route-mocked Chromium cases without retries, 108 focused unit checks, targeted lint and typecheck passed on Node 22.24.0.

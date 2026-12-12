@@ -99,7 +99,7 @@ type PinForm = z.infer<typeof pinSchema>;
 type ChatForm = z.infer<typeof chatSchema>;
 type ForEpisode<T> = T & { expectedEpisodeId: string };
 
-type ActionScope = {episodeId: string | null; unlocked: boolean; recovery: SnapshotRecovery};
+type ActionScope = {episodeId: string | null; unlocked: boolean; recovery: SnapshotRecovery; hiddenChatIds: Set<string>};
 type Handover = {scope: ActionScope; outcome: "pending" | "accepted" | "rejected" | "unconfirmed" | "unsent"};
 
 function failureOutcome(error: Error) {
@@ -293,7 +293,7 @@ export default function StudioPage() {
   });
 
   const episodeId = unlocked && today?.episode?.id !== endedEpisodeId ? (today?.episode?.id ?? null) : null;
-  const actionScope = useMemo(() => ({episodeId, unlocked, recovery: new SnapshotRecovery()}), [episodeId, unlocked]);
+  const actionScope = useMemo(() => ({episodeId, unlocked, recovery: new SnapshotRecovery(), hiddenChatIds: new Set<string>()}), [episodeId, unlocked]);
   const activeScope = useRef<typeof actionScope | null>(actionScope);
   useLayoutEffect(() => {
     activeScope.current = actionScope;
@@ -384,11 +384,13 @@ export default function StudioPage() {
   const [lockOpen, setLockOpen] = useState(false);
 
   const addChatMessage = useCallback((message: ChatMessageResponseDto) => {
+    // A moderation event can beat the HTTP acknowledgement or a socket replay.
+    if (actionScope.hiddenChatIds.has(message.id)) return;
     setMessages((prev) => {
       if (prev.some((item) => item.id === message.id)) return prev;
       return [...prev, message].slice(-100);
     });
-  }, []);
+  }, [actionScope]);
 
   useEffect(() => {
     let cancelled = false;
@@ -406,7 +408,7 @@ export default function StudioPage() {
     let lease: SocketLease<Socket> | null = null;
     let joinEpisode: (() => void) | null = null;
     let cancelJoin: (() => void) | undefined;
-    const { recovery } = actionScope;
+    const { recovery, hiddenChatIds } = actionScope;
     function matchesEpisode(event: {episodeId?: string} | null) {
       if (cancelled) return false;
       // Recover unscoped events from older servers using the active episode.
@@ -443,7 +445,7 @@ export default function StudioPage() {
         const snapshot = await getEpisodeEngagementSnapshot(currentEpisodeId);
         const events = recovery.finish(token);
         if (cancelled || !events || snapshot.episodeId !== currentEpisodeId) return;
-        setMessages(prev => mergeSnapshotChat(prev, snapshot, events.preserveLiveIds, events.removedIds));
+        setMessages(prev => mergeSnapshotChat(prev, snapshot, events.preserveLiveIds, hiddenChatIds));
         setPolls(prev => mergeSnapshotPolls(prev, snapshot.polls, events.preserveLiveIds));
         if (!events.preservePin) setPin(activePin(snapshot.pinnedTopic));
         const measured = (snapshot as typeof snapshot & {hype?: HypeState}).hype;
@@ -453,6 +455,7 @@ export default function StudioPage() {
     function onChatHidden(event: {id: string; episodeId?: string}) {
       // Legacy hides carry only the globally unique message ID. Apply them even offline.
       if (cancelled || (event.episodeId !== undefined && event.episodeId !== episodeId)) return;
+      hiddenChatIds.add(event.id);
       recovery.mark({id: event.id, removed: true});
       setMessages(prev => prev.filter(message => message.id !== event.id));
     }
@@ -571,7 +574,7 @@ export default function StudioPage() {
       if (scope !== activeScope.current) return;
       addChatMessage(message);
       chatForm.reset({ content: "" });
-      setStatus("Booth chat posted.");
+      setStatus(scope.hiddenChatIds.has(message.id) ? "Booth message hidden by moderation." : "Booth chat posted.");
     },
   );
 
@@ -683,7 +686,10 @@ export default function StudioPage() {
           />
         </div>
       ) : (
-      <div className="mx-auto grid w-full max-w-7xl gap-4 px-4 py-4 lg:grid-cols-[1fr_360px]">
+      <div
+        className="mx-auto grid w-full max-w-7xl gap-4 px-4 py-4 lg:grid-cols-[1fr_360px]"
+        onSubmitCapture={() => setStatus(null)}
+      >
         <div className="grid min-w-0 gap-4">
         <section className="wc-card">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
@@ -751,12 +757,12 @@ export default function StudioPage() {
             <form
               className="grid gap-3"
               noValidate
-              onSubmit={event => pollForm.handleSubmit(values => submitForEpisode(values, pollMutation.mutate))(event)}
+              onSubmit={event => pollDisabled ? event.preventDefault() : pollForm.handleSubmit(values => submitForEpisode(values, pollMutation.mutate))(event)}
             >
               <div>
                 <Label htmlFor="studio-poll-question">Question</Label>
                 <Input
-                  id="studio-poll-question" disabled={pollDisabled} data-testid="studio-poll-question"
+                  id="studio-poll-question" disabled={!episodeId} readOnly={pollDisabled} data-testid="studio-poll-question"
                   className="mt-1"
                   aria-invalid={Boolean(pollAlert)}
                   {...pollForm.register("question")}
@@ -764,7 +770,7 @@ export default function StudioPage() {
               </div>
               <div>
                 <Label htmlFor="studio-poll-options">Options, one per line</Label>
-                <Textarea id="studio-poll-options" disabled={pollDisabled} className="mt-1" rows={4} {...pollForm.register("options")} />
+                <Textarea id="studio-poll-options" disabled={!episodeId} readOnly={pollDisabled} className="mt-1" rows={4} {...pollForm.register("options")} />
               </div>
               <fieldset disabled={pollDisabled}>
                 <legend className="wc-label">Visibility</legend>
@@ -856,13 +862,13 @@ export default function StudioPage() {
             <form
               className="grid gap-3"
               noValidate
-              onSubmit={event => pinForm.handleSubmit(values => submitForEpisode(values, pinMutation.mutate))(event)}
+              onSubmit={event => pinDisabled ? event.preventDefault() : pinForm.handleSubmit(values => submitForEpisode(values, pinMutation.mutate))(event)}
             >
               <Label htmlFor="studio-pin-text" className="sr-only">
                 Pinned topic text
               </Label>
               <Textarea
-                id="studio-pin-text" disabled={pinDisabled} data-testid="studio-pin-text"
+                id="studio-pin-text" disabled={!episodeId} readOnly={pinDisabled} data-testid="studio-pin-text"
                 rows={3}
                 placeholder="What should listeners talk about?"
                 aria-invalid={Boolean(pinAlert)}

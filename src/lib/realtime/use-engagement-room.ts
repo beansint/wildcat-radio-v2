@@ -171,8 +171,9 @@ export function useEngagementRoom(
       return event?.episodeId === episodeId;
     }
 
+    const hiddenChatIds = new Set<string>();
     function onChatNew(event: ChatEvent) {
-      if (event.episodeId !== episodeId) return;
+      if (event.episodeId !== episodeId || hiddenChatIds.has(event.id)) return;
       markLiveEvent({ id: event.id });
       updateState((current) => {
         if (current.messages.some((message) => message.id === event.id)) return current;
@@ -183,6 +184,7 @@ export function useEngagementRoom(
     function onChatHidden(event: { id: string; episodeId?: string }) {
       // Old gateways send only the globally unique ID. Never wait for HTTP to hide it.
       if (event.episodeId !== undefined && event.episodeId !== episodeId) return;
+      hiddenChatIds.add(event.id);
       markLiveEvent({ id: event.id, removed: true });
       updateState((current) => ({
         ...current,

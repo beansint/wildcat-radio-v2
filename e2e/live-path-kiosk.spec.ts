@@ -545,3 +545,58 @@ test('Review: legacy hide removes booth chat even if the snapshot is unavailable
   k.socket.emit('chat:hidden', {id:'legacy'});
   await expect(feed).not.toContainText('Remove this');
 });
+
+for (const legacy of [true, false]) {
+  test(`Moderation: a delayed POST cannot restore a ${legacy ? 'legacy' : 'scoped'} hidden message`, async ({page}) => {
+    const k = await kiosk(page);
+    const message = {episodeId: EPISODE, id: 'moderated', asBooth: true, content: 'Hidden before reply', createdAt: iso(0)};
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/studio/chat', async route => {
+      await gate;
+      await json(route, message, 201);
+    });
+    await page.goto('/studio');
+    await page.getByTestId('studio-seg-console').click();
+    await expect.poll(() => k.snapshotRequests()).toBeGreaterThan(0);
+    const input = page.getByTestId('studio-chat-input');
+    const feed = page.getByTestId('studio-chat-feed');
+    await input.fill(message.content);
+    const sent = page.waitForRequest('**/api/studio/chat');
+    await input.press('Enter');
+    await sent;
+    k.socket.emit('chat:new', message);
+    await expect(feed).toContainText(message.content);
+    k.socket.emit('chat:hidden', legacy ? {id: message.id} : {id: message.id, episodeId: EPISODE});
+    await expect(feed).not.toContainText(message.content);
+    release();
+    await expect(input).toHaveValue('');
+    await expect(feed).not.toContainText(message.content);
+    k.socket.emit('chat:new', message);
+    k.socket.emit('chat:new', {...message, id:'other', content:'Still connected'});
+    await expect(feed).toContainText('Still connected');
+    await expect(feed).not.toContainText(message.content);
+  });
+}
+
+test('Draft feedback: a rejected keyboard poll keeps focus and validation clears success', async ({page}) => {
+  await kiosk(page);
+  await page.route('**/api/studio/polls', route => json(route, {message:'The poll was rejected.'}, 409));
+  await page.route('**/api/studio/chat', route => json(route, {episodeId:EPISODE, id:'first', content:'First', asBooth:true, createdAt:iso(0)}, 201));
+  await page.goto('/studio');
+  await page.getByTestId('studio-seg-console').click();
+  const question = page.getByTestId('studio-poll-question');
+  await question.fill('Still editable?');
+  await question.press('Enter');
+  await expect(appAlerts(page)).toContainText('The poll was rejected.');
+  await expect.soft(question).toBeFocused();
+  await expect(question).toHaveValue('Still editable?');
+  const chat = page.getByTestId('studio-chat-input');
+  await chat.fill('First');
+  await chat.press('Enter');
+  await expect(page.getByText('Booth chat posted.')).toBeVisible();
+  await chat.fill('x'.repeat(501));
+  await chat.press('Enter');
+  await expect(appAlerts(page)).toHaveCount(2);
+  await expect(page.getByText('Booth chat posted.')).toHaveCount(0);
+});

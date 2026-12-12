@@ -118,7 +118,8 @@ function useDraftMutation<T extends FieldValues, Result>(
   const { isDirty } = form.formState;
   const mutation = useMutation({
     mutationFn,
-    gcTime: 0,
+    // Detached pending requests reschedule collection until they settle.
+    gcTime: 30_000,
     onMutate: () => scope,
     onSuccess: (result, _values, submitted) => onSuccess(result, submitted),
     // Mutation-level callbacks still run after reset or another submission.
@@ -302,6 +303,7 @@ export default function StudioPage() {
   // Bind the displayed ID before React Query starts the asynchronous mutation.
   function submitForEpisode<T>(values: T, submit: (input: ForEpisode<T>) => void) {
     if (!episodeId || activeScope.current !== actionScope) return;
+    setStatus(null);
     submit({ ...values, expectedEpisodeId: episodeId });
   }
 
@@ -449,7 +451,8 @@ export default function StudioPage() {
       } catch { recovery.finish(token); }
     }
     function onChatHidden(event: {id: string; episodeId?: string}) {
-      if (!matchesEpisode(event)) return;
+      // Legacy hides carry only the globally unique message ID. Apply them even offline.
+      if (cancelled || (event.episodeId !== undefined && event.episodeId !== episodeId)) return;
       recovery.mark({id: event.id, removed: true});
       setMessages(prev => prev.filter(message => message.id !== event.id));
     }
@@ -576,6 +579,8 @@ export default function StudioPage() {
     clearSessionMutation.mutate(undefined, { onSettled: () => setLockOpen(false) });
   }
 
+  const pollDisabled = !episodeId || (pollMutation.context === actionScope && pollMutation.isPending);
+  const pinDisabled = !episodeId || (pinMutation.context === actionScope && pinMutation.isPending);
   const pollAlert = firstError(
     pollForm.formState.errors.question?.message,
     pollForm.formState.errors.options?.message,
@@ -751,7 +756,7 @@ export default function StudioPage() {
               <div>
                 <Label htmlFor="studio-poll-question">Question</Label>
                 <Input
-                  id="studio-poll-question" data-testid="studio-poll-question"
+                  id="studio-poll-question" disabled={pollDisabled} data-testid="studio-poll-question"
                   className="mt-1"
                   aria-invalid={Boolean(pollAlert)}
                   {...pollForm.register("question")}
@@ -759,9 +764,9 @@ export default function StudioPage() {
               </div>
               <div>
                 <Label htmlFor="studio-poll-options">Options, one per line</Label>
-                <Textarea id="studio-poll-options" className="mt-1" rows={4} {...pollForm.register("options")} />
+                <Textarea id="studio-poll-options" disabled={pollDisabled} className="mt-1" rows={4} {...pollForm.register("options")} />
               </div>
-              <fieldset>
+              <fieldset disabled={pollDisabled}>
                 <legend className="wc-label">Visibility</legend>
                 <div className="flex flex-col gap-2">
                   <label className="flex items-center gap-2 text-sm font-medium">
@@ -776,7 +781,7 @@ export default function StudioPage() {
               </fieldset>
               <HandoverStatus action="poll" notice={pollMutation.notice} />
               <FormAlert message={pollAlert} />
-              <Button type="submit" data-testid="studio-poll-submit" disabled={!episodeId || (pollMutation.context === actionScope && pollMutation.isPending)}>
+              <Button type="submit" data-testid="studio-poll-submit" disabled={pollDisabled}>
                 Launch poll
               </Button>
             </form>
@@ -857,7 +862,7 @@ export default function StudioPage() {
                 Pinned topic text
               </Label>
               <Textarea
-                id="studio-pin-text" data-testid="studio-pin-text"
+                id="studio-pin-text" disabled={pinDisabled} data-testid="studio-pin-text"
                 rows={3}
                 placeholder="What should listeners talk about?"
                 aria-invalid={Boolean(pinAlert)}
@@ -870,6 +875,7 @@ export default function StudioPage() {
                   render={({ field }) => (
                     <Switch
                       id="studio-pin-auto-expire"
+                      disabled={pinDisabled}
                       checked={field.value}
                       onCheckedChange={field.onChange}
                       className="focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2"
@@ -883,7 +889,7 @@ export default function StudioPage() {
               <HandoverStatus action="pin" notice={pinMutation.notice} />
               <FormAlert message={pinAlert} />
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" data-testid="studio-pin-submit" disabled={!episodeId || (pinMutation.context === actionScope && pinMutation.isPending)}>
+                <Button type="submit" data-testid="studio-pin-submit" disabled={pinDisabled}>
                   Set pinned topic
                 </Button>
                 {pinnedTopic && (
@@ -896,7 +902,7 @@ export default function StudioPage() {
                         expiresAtEpisodeEnd: pinForm.getValues("expiresAtEpisodeEnd"),
                       }, pinMutation.mutate)
                     }
-                    disabled={!episodeId || (pinMutation.context === actionScope && pinMutation.isPending)}
+                    disabled={pinDisabled}
                   >
                     Clear
                   </Button>
@@ -939,7 +945,8 @@ export default function StudioPage() {
             chatAlert={chatAlert}
             notice={boothChatMutation.notice}
             onSubmit={(values) => submitForEpisode(values, boothChatMutation.mutate)}
-            isPending={!episodeId || (boothChatMutation.context === actionScope && boothChatMutation.isPending)}
+            idle={!episodeId}
+            isPending={boothChatMutation.context === actionScope && boothChatMutation.isPending}
             showName={showName}
           />
         </aside>
@@ -995,6 +1002,7 @@ function ChatCard({
   chatAlert,
   notice,
   onSubmit,
+  idle,
   isPending,
   showName,
 }: {
@@ -1003,6 +1011,7 @@ function ChatCard({
   chatAlert: string | null;
   notice: Handover | null;
   onSubmit: (values: ChatForm) => void;
+  idle: boolean;
   isPending: boolean;
   showName: string | null;
 }) {
@@ -1040,7 +1049,7 @@ function ChatCard({
       <form
         className="shrink-0 border-t border-border p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]"
         noValidate
-        onSubmit={chatForm.handleSubmit(onSubmit)}
+        onSubmit={idle || isPending ? event => event.preventDefault() : chatForm.handleSubmit(onSubmit)}
       >
         <div className="mb-2 flex items-center gap-1.5 text-xs wc-muted">
           Posting as
@@ -1051,13 +1060,13 @@ function ChatCard({
             Booth message
           </Label>
           <Input
-            id="studio-chat-content" data-testid="studio-chat-input"
+            id="studio-chat-content" disabled={idle} readOnly={isPending} data-testid="studio-chat-input"
             className="flex-1"
             placeholder="Say something to the booth…"
             aria-invalid={Boolean(chatAlert)}
             {...chatForm.register("content")}
           />
-          <Button type="submit" variant="maroon" size="icon" disabled={isPending} aria-label="Post as booth" data-testid="studio-chat-submit">
+          <Button type="submit" variant="maroon" size="icon" disabled={idle || isPending} aria-label="Post as booth" data-testid="studio-chat-submit">
             <Send className="h-5 w-5" aria-hidden="true" />
           </Button>
         </div>

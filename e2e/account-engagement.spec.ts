@@ -361,6 +361,7 @@ test("AC-W1: a delayed booth message rejected across a real handover leaves the 
     expect(next.ok()).toBe(true);
     const nextId = (await next.json()).episodeId;
     expect(nextId).not.toBe(broadcast.episodeId);
+    await expect(page.getByTestId("studio-console-idle")).toHaveCount(0);
     await expect(chat).toBeEnabled();
     await expect(chat).toHaveValue("");
     await chat.fill("Message for the next show");

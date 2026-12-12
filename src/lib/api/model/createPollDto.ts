@@ -9,6 +9,12 @@ import type { CreatePollDtoVisibility } from './createPollDtoVisibility.ts';
 
 export interface CreatePollDto {
   /**
+     * Episode shown in Studio. A handover returns 409.
+     * @minLength 1
+     * @maxLength 64
+     */
+  expectedEpisodeId?: string;
+  /**
      * @minLength 1
      * @maxLength 200
      */

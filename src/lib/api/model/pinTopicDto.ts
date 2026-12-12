@@ -7,6 +7,12 @@
  */
 
 export interface PinTopicDto {
+  /**
+     * Episode shown in Studio. A handover returns 409.
+     * @minLength 1
+     * @maxLength 64
+     */
+  expectedEpisodeId?: string;
   /** @maxLength 280 */
   text: string;
   expiresAt?: string;

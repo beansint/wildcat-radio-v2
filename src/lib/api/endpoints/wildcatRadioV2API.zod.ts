@@ -690,6 +690,8 @@ export const ActOnQueueItemResponse = zod.object({
 /**
  * @summary Launch a poll
  */
+export const createPollBodyExpectedEpisodeIdMax = 64;
+
 export const createPollBodyQuestionMax = 200;
 
 export const createPollBodyOptionsMin = 2;
@@ -698,6 +700,7 @@ export const createPollBodyOptionsMax = 6;
 export const createPollBodyVisibilityDefault = `PUBLIC`;
 
 export const CreatePollBody = zod.object({
+  "expectedEpisodeId": zod.string().min(1).max(createPollBodyExpectedEpisodeIdMax).optional().describe('Episode shown in Studio. A handover returns 409.'),
   "question": zod.string().min(1).max(createPollBodyQuestionMax),
   "options": zod.array(zod.string()).min(createPollBodyOptionsMin).max(createPollBodyOptionsMax),
   "visibility": zod.enum(['PUBLIC', 'ANONYMOUS']).default(createPollBodyVisibilityDefault)
@@ -741,11 +744,14 @@ export const ClosePollResponse = zod.object({
 /**
  * @summary Set pinned topic
  */
+export const setPinnedTopicBodyExpectedEpisodeIdMax = 64;
+
 export const setPinnedTopicBodyTextMax = 280;
 
 export const setPinnedTopicBodyExpiresAtEpisodeEndDefault = true;
 
 export const SetPinnedTopicBody = zod.object({
+  "expectedEpisodeId": zod.string().min(1).max(setPinnedTopicBodyExpectedEpisodeIdMax).optional().describe('Episode shown in Studio. A handover returns 409.'),
   "text": zod.string().max(setPinnedTopicBodyTextMax),
   "expiresAt": zod.iso.datetime({"offset":true}).optional(),
   "expiresAtEpisodeEnd": zod.boolean().default(setPinnedTopicBodyExpiresAtEpisodeEndDefault)
@@ -762,11 +768,14 @@ export const SetPinnedTopicResponse = zod.object({
 /**
  * @summary Post booth chat
  */
+export const postBoothChatBodyExpectedEpisodeIdMax = 64;
+
 export const postBoothChatBodyContentMax = 500;
 
 
 
 export const PostBoothChatBody = zod.object({
+  "expectedEpisodeId": zod.string().min(1).max(postBoothChatBodyExpectedEpisodeIdMax).optional().describe('Episode shown in Studio. A handover returns 409.'),
   "content": zod.string().min(1).max(postBoothChatBodyContentMax)
 })
 

@@ -14,7 +14,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, type FieldValues, type UseFormReturn } from "react-hook-form";
 import { z } from "zod";
 import {
   clearStationSession,
@@ -37,8 +37,8 @@ import { getEpisodeEngagementSnapshot } from "@/lib/api/endpoints/episodes/episo
 import { useStream } from "@/lib/stream/stream-context";
 import { joinPresenceWithSnapshot } from "@/lib/realtime/presence-recovery";
 import { activePin, measuredBarHeights, SnapshotRecovery } from "@/lib/realtime/snapshot-recovery";
-import type { HypeState, PinnedTopic } from "@/lib/realtime/engagement-state";
-import { isAuthFailure, mergeSnapshotChat, mergeSnapshotPolls } from "@/lib/studio/console-snapshot";
+import { mergePoll, mergeSnapshotPolls, type HypeState, type PinnedTopic } from "@/lib/realtime/engagement-state";
+import { isAuthFailure, mergeSnapshotChat } from "@/lib/studio/console-snapshot";
 import { type KioskBroadcastStatus } from "@/components/studio/broadcast-badge";
 import type { Socket } from "socket.io-client";
 import { Button } from "@/components/ui/button";
@@ -97,6 +97,82 @@ const chatSchema = z.object({
 type PollForm = z.input<typeof pollSchema>;
 type PinForm = z.infer<typeof pinSchema>;
 type ChatForm = z.infer<typeof chatSchema>;
+type ForEpisode<T> = T & { expectedEpisodeId: string };
+
+type ActionScope = {episodeId: string | null; unlocked: boolean; recovery: SnapshotRecovery};
+type Handover = {scope: ActionScope; outcome: "pending" | "accepted" | "rejected" | "unconfirmed" | "unsent"};
+
+function failureOutcome(error: Error) {
+  return /^4\d\d\s/.test(error.message) ? "rejected" : "unconfirmed";
+}
+
+// Keep only the outcome at handover. The next DJ must never see the draft,
+// its server error body, or a way to resubmit it to the new episode.
+function useDraftMutation<T extends FieldValues, Result>(
+  scope: ActionScope,
+  form: UseFormReturn<T>,
+  mutationFn: (values: ForEpisode<T>) => Promise<Result>,
+  onSuccess: (result: Result, submitted: ActionScope) => void,
+) {
+  const [notice, setNotice] = useState<Handover | null>(null);
+  const { isDirty } = form.formState;
+  const mutation = useMutation({
+    mutationFn,
+    gcTime: 0,
+    onMutate: () => scope,
+    onSuccess: (result, _values, submitted) => onSuccess(result, submitted),
+    // Mutation-level callbacks still run after reset or another submission.
+    onSettled: (_result, error, _values, submitted) => {
+      setNotice(prev => prev && prev.scope === submitted
+        ? {scope: submitted, outcome: error ? failureOutcome(error) : "accepted"}
+        : prev);
+    },
+  });
+
+  const [previous, setPrevious] = useState(scope);
+  if (previous !== scope) {
+    setPrevious(scope);
+    if (!scope.unlocked) setNotice(null);
+    else if (mutation.context && (mutation.isPending || mutation.error)) {
+      setNotice({
+        scope: mutation.context,
+        outcome: mutation.error ? failureOutcome(mutation.error) : "pending",
+      });
+    } else if (isDirty) setNotice({scope: previous, outcome: "unsent"});
+  }
+
+  const { reset } = form;
+  const { reset: resetMutation } = mutation;
+  useLayoutEffect(() => {
+    reset();
+    resetMutation();
+  }, [scope, reset, resetMutation]);
+
+  useEffect(() => {
+    if (!notice || notice.outcome === "pending") return;
+    const timer = window.setTimeout(() => setNotice(null), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  return {...mutation, notice};
+}
+
+const handoverLabels = {chat: "Booth message", pin: "Pin change", poll: "Poll"};
+const handoverCopy = {
+  pending: "pending for the previous show. This form was cleared.",
+  accepted: "accepted for the previous show.",
+  rejected: "rejected for the previous show. The draft was cleared.",
+  unconfirmed: "could not be confirmed for the previous show. Check before resending.",
+  unsent: "draft cleared when the show changed. Nothing was sent.",
+};
+
+function HandoverStatus({action, notice}: {action: keyof typeof handoverLabels; notice: Handover | null}) {
+  return (
+    <div role="status" aria-atomic="true" data-testid={`studio-${action}-handover`} className="text-sm font-semibold empty:sr-only">
+      {notice && `${handoverLabels[action]} ${handoverCopy[notice.outcome]}`}
+    </div>
+  );
+}
 
 /** First truthy message wins — keeps each form to a single role="alert" region. */
 function firstError(...messages: Array<string | null | undefined>) {
@@ -216,12 +292,18 @@ export default function StudioPage() {
   });
 
   const episodeId = unlocked && today?.episode?.id !== endedEpisodeId ? (today?.episode?.id ?? null) : null;
-  const actionScope = useMemo(() => ({episodeId, unlocked}), [episodeId, unlocked]);
+  const actionScope = useMemo(() => ({episodeId, unlocked, recovery: new SnapshotRecovery()}), [episodeId, unlocked]);
   const activeScope = useRef<typeof actionScope | null>(actionScope);
   useLayoutEffect(() => {
     activeScope.current = actionScope;
     return () => { activeScope.current = null; };
   }, [actionScope]);
+
+  // Bind the displayed ID before React Query starts the asynchronous mutation.
+  function submitForEpisode<T>(values: T, submit: (input: ForEpisode<T>) => void) {
+    if (!episodeId || activeScope.current !== actionScope) return;
+    submit({ ...values, expectedEpisodeId: episodeId });
+  }
 
   // FE#132 F3 — the API announces every show start/end; refresh at once
   // instead of waiting up to 15 s for the next poll.
@@ -311,6 +393,7 @@ export default function StudioPage() {
     // Episode-local console state must never survive a handover or closure.
     void Promise.resolve().then(() => {
       if (cancelled) return;
+      setStatus(null);
       setPolls([]);
       setHype({ count: 0, trend: "flat", stale: true, buckets: [] });
       setPin(null);
@@ -321,27 +404,30 @@ export default function StudioPage() {
     let lease: SocketLease<Socket> | null = null;
     let joinEpisode: (() => void) | null = null;
     let cancelJoin: (() => void) | undefined;
-    const recovery = new SnapshotRecovery();
-    function onPollUpdated(poll: PollResponseDto) {
-      if (cancelled) return;
+    const { recovery } = actionScope;
+    function matchesEpisode(event: {episodeId?: string} | null) {
+      if (cancelled) return false;
+      // Recover unscoped events from older servers using the active episode.
+      if (!event?.episodeId) void loadSnapshot();
+      return event?.episodeId === episodeId;
+    }
+    function onPollUpdated(poll: PollResponseDto & {episodeId?: string}) {
+      if (!matchesEpisode(poll)) return;
       recovery.mark({id: poll.id});
-      setPolls((prev) => {
-        const exists = prev.some((item) => item.id === poll.id);
-        return exists ? prev.map((item) => (item.id === poll.id ? poll : item)) : [poll, ...prev];
-      });
+      setPolls(prev => mergePoll(prev, poll));
     }
     function onHypeTick(event: HypeState) {
       if (cancelled || (event.episodeId && event.episodeId !== episodeId)) return;
       recovery.mark({scalar: "hype"});
       setHype({...event, stale: false});
     }
-    function onTopicPinned(event: PinnedTopic | null) {
-      if (cancelled) return;
+    function onTopicPinned(event: (PinnedTopic & {episodeId?: string}) | null) {
+      if (!matchesEpisode(event)) return;
       recovery.mark({scalar: "pin"});
       setPin(activePin(event));
     }
     function onChatNew(event: ChatMessageResponseDto) {
-      if (cancelled) return;
+      if (cancelled || event.episodeId !== episodeId) return;
       recovery.mark({id: event.id});
       addChatMessage(event);
     }
@@ -362,7 +448,8 @@ export default function StudioPage() {
         if (!events.preserveHype) setHype(measured ? {...measured, stale: !socket?.connected} : {count: 0, trend: "flat", stale: true, buckets: []});
       } catch { recovery.finish(token); }
     }
-    function onChatHidden(event: {id: string}) {
+    function onChatHidden(event: {id: string; episodeId?: string}) {
+      if (!matchesEpisode(event)) return;
       recovery.mark({id: event.id, removed: true});
       setMessages(prev => prev.filter(message => message.id !== event.id));
     }
@@ -420,7 +507,7 @@ export default function StudioPage() {
       }
       lease?.release();
     };
-  }, [episodeId, addChatMessage]);
+  }, [actionScope, episodeId, addChatMessage]);
 
   const actMutation = useMutation({
     onMutate: () => actionScope,
@@ -434,59 +521,56 @@ export default function StudioPage() {
     onError: (error, _variables, scope) => { if (scope === activeScope.current) setStatus(getApiErrorMessage(error)); },
   });
 
-  const pollMutation = useMutation({
-    onMutate: () => actionScope,
-    mutationFn: (values: PollForm) => {
+  const pollMutation = useDraftMutation(actionScope, pollForm,
+    (values: ForEpisode<PollForm>) => {
       const parsed = pollSchema.parse(values);
       return createPoll({
+        expectedEpisodeId: values.expectedEpisodeId,
         question: parsed.question,
         options: parsed.options.split("\n").map((line) => line.trim()).filter(Boolean),
         visibility: parsed.visibility,
       });
     },
-    onSuccess: (poll, _variables, scope) => {
+    (poll, scope) => {
       if (scope !== activeScope.current) return;
-      setPolls((prev) => [poll, ...prev.filter((item) => item.id !== poll.id)]);
+      scope.recovery.mark({id: poll.id});
+      setPolls(prev => mergePoll(prev, poll));
       pollForm.reset({ question: "", options: "OPM throwbacks\nLo-fi chill", visibility: "PUBLIC" });
       setStatus("Poll launched.");
     },
-    onError: (error, _variables, scope) => { if (scope === activeScope.current) setStatus(getApiErrorMessage(error)); },
-  });
+  );
 
   const closePollMutation = useMutation({
     onMutate: () => actionScope,
     mutationFn: (id: string) => closePoll(id),
     onSuccess: (poll, _variables, scope) => {
       if (scope !== activeScope.current) return;
-      setPolls((prev) => prev.map((item) => (item.id === poll.id ? poll : item)));
+      scope.recovery.mark({id: poll.id});
+      setPolls(prev => mergePoll(prev, poll));
       setStatus("Poll closed.");
     },
     onError: (error, _variables, scope) => { if (scope === activeScope.current) setStatus(getApiErrorMessage(error)); },
   });
 
-  const pinMutation = useMutation({
-    onMutate: () => actionScope,
-    mutationFn: (values: PinForm) => setPinnedTopic(values),
-    onSuccess: (topic, _variables, scope) => {
+  const pinMutation = useDraftMutation(actionScope, pinForm,
+    (values: ForEpisode<PinForm>) => setPinnedTopic(values),
+    (topic, scope) => {
       if (scope !== activeScope.current) return;
       setPin(activePin(topic));
       pinForm.reset({ text: "", expiresAtEpisodeEnd: topic.expiresAtEpisodeEnd });
       setStatus("Pinned topic updated.");
     },
-    onError: (error, _variables, scope) => { if (scope === activeScope.current) setStatus(getApiErrorMessage(error)); },
-  });
+  );
 
-  const boothChatMutation = useMutation({
-    onMutate: () => actionScope,
-    mutationFn: (values: ChatForm) => postBoothChat(values),
-    onSuccess: (message, _variables, scope) => {
+  const boothChatMutation = useDraftMutation(actionScope, chatForm,
+    (values: ForEpisode<ChatForm>) => postBoothChat(values),
+    (message, scope) => {
       if (scope !== activeScope.current) return;
       addChatMessage(message);
       chatForm.reset({ content: "" });
       setStatus("Booth chat posted.");
     },
-    onError: (error, _variables, scope) => { if (scope === activeScope.current) setStatus(getApiErrorMessage(error)); },
-  });
+  );
 
   function clearSession() {
     clearSessionMutation.mutate(undefined, { onSettled: () => setLockOpen(false) });
@@ -662,12 +746,12 @@ export default function StudioPage() {
             <form
               className="grid gap-3"
               noValidate
-              onSubmit={pollForm.handleSubmit((values) => pollMutation.mutate(values))}
+              onSubmit={event => pollForm.handleSubmit(values => submitForEpisode(values, pollMutation.mutate))(event)}
             >
               <div>
                 <Label htmlFor="studio-poll-question">Question</Label>
                 <Input
-                  id="studio-poll-question"
+                  id="studio-poll-question" data-testid="studio-poll-question"
                   className="mt-1"
                   aria-invalid={Boolean(pollAlert)}
                   {...pollForm.register("question")}
@@ -690,8 +774,9 @@ export default function StudioPage() {
                   </label>
                 </div>
               </fieldset>
+              <HandoverStatus action="poll" notice={pollMutation.notice} />
               <FormAlert message={pollAlert} />
-              <Button type="submit" disabled={pollMutation.context === actionScope && pollMutation.isPending}>
+              <Button type="submit" data-testid="studio-poll-submit" disabled={!episodeId || (pollMutation.context === actionScope && pollMutation.isPending)}>
                 Launch poll
               </Button>
             </form>
@@ -766,7 +851,7 @@ export default function StudioPage() {
             <form
               className="grid gap-3"
               noValidate
-              onSubmit={pinForm.handleSubmit((values) => pinMutation.mutate(values))}
+              onSubmit={event => pinForm.handleSubmit(values => submitForEpisode(values, pinMutation.mutate))(event)}
             >
               <Label htmlFor="studio-pin-text" className="sr-only">
                 Pinned topic text
@@ -795,9 +880,10 @@ export default function StudioPage() {
                   Auto-expire when the episode ends
                 </Label>
               </div>
+              <HandoverStatus action="pin" notice={pinMutation.notice} />
               <FormAlert message={pinAlert} />
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" data-testid="studio-pin-submit" disabled={pinMutation.context === actionScope && pinMutation.isPending}>
+                <Button type="submit" data-testid="studio-pin-submit" disabled={!episodeId || (pinMutation.context === actionScope && pinMutation.isPending)}>
                   Set pinned topic
                 </Button>
                 {pinnedTopic && (
@@ -805,12 +891,12 @@ export default function StudioPage() {
                     type="button"
                     variant="outline"
                     onClick={() =>
-                      pinMutation.mutate({
+                      submitForEpisode({
                         text: "",
                         expiresAtEpisodeEnd: pinForm.getValues("expiresAtEpisodeEnd"),
-                      })
+                      }, pinMutation.mutate)
                     }
-                    disabled={pinMutation.context === actionScope && pinMutation.isPending}
+                    disabled={!episodeId || (pinMutation.context === actionScope && pinMutation.isPending)}
                   >
                     Clear
                   </Button>
@@ -851,8 +937,9 @@ export default function StudioPage() {
             messages={messages}
             chatForm={chatForm}
             chatAlert={chatAlert}
-            onSubmit={(values) => boothChatMutation.mutate(values)}
-            isPending={boothChatMutation.context === actionScope && boothChatMutation.isPending}
+            notice={boothChatMutation.notice}
+            onSubmit={(values) => submitForEpisode(values, boothChatMutation.mutate)}
+            isPending={!episodeId || (boothChatMutation.context === actionScope && boothChatMutation.isPending)}
             showName={showName}
           />
         </aside>
@@ -906,6 +993,7 @@ function ChatCard({
   messages,
   chatForm,
   chatAlert,
+  notice,
   onSubmit,
   isPending,
   showName,
@@ -913,6 +1001,7 @@ function ChatCard({
   messages: ChatMessageResponseDto[];
   chatForm: ReturnType<typeof useForm<ChatForm>>;
   chatAlert: string | null;
+  notice: Handover | null;
   onSubmit: (values: ChatForm) => void;
   isPending: boolean;
   showName: string | null;
@@ -973,6 +1062,7 @@ function ChatCard({
           </Button>
         </div>
         <div className="mt-2">
+          <HandoverStatus action="chat" notice={notice} />
           <FormAlert message={chatAlert} />
         </div>
       </form>

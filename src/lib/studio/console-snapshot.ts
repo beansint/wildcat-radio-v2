@@ -8,7 +8,6 @@
 import type {
   ChatMessageResponseDto,
   EpisodeEngagementSnapshotDto,
-  PollResponseDto,
 } from "@/lib/api/model";
 
 const CONSOLE_CHAT_LIMIT = 100;
@@ -42,10 +41,4 @@ export function mergeSnapshotChat(
   return [...byId.values()]
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
     .slice(-CONSOLE_CHAT_LIMIT);
-}
-
-export function mergeSnapshotPolls(current: PollResponseDto[], snapshot: PollResponseDto[], preserveIds: ReadonlySet<string> = new Set()): PollResponseDto[] {
-  const byId = new Map(snapshot.map(poll => [poll.id, poll]));
-  for (const poll of current) if (preserveIds.has(poll.id)) byId.set(poll.id, poll);
-  return [...byId.values()];
 }

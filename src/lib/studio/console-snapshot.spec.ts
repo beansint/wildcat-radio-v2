@@ -1,7 +1,8 @@
 /** live-path-hardening (#127) — studio console recovery helpers (supports W-E7 / W-E8). */
 import { describe, expect, it } from "vitest";
 import type { ChatMessageResponseDto, EpisodeEngagementSnapshotDto, PollResponseDto } from "@/lib/api/model";
-import { isAuthFailure, mergeSnapshotChat, mergeSnapshotPolls } from "./console-snapshot";
+import { mergeSnapshotPolls } from "@/lib/realtime/engagement-state";
+import { isAuthFailure, mergeSnapshotChat } from "./console-snapshot";
 
 function snapshot(overrides: Partial<EpisodeEngagementSnapshotDto> = {}): EpisodeEngagementSnapshotDto {
   return {

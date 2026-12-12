@@ -101,6 +101,37 @@ export function snapshotChatToLiveMessage(
   };
 }
 
+// A poll can close once and votes only accumulate. Use those invariants for
+// late HTTP replies, reconnect snapshots and socket events in either order.
+function latestPoll(current: PollResponseDto, next: PollResponseDto): PollResponseDto {
+  if (current.isActive !== next.isActive) return current.isActive ? next : current;
+  return current.totalVotes > next.totalVotes ? current : next;
+}
+
+export function mergePoll(polls: PollResponseDto[], next: PollResponseDto): PollResponseDto[] {
+  if (!polls.some(poll => poll.id === next.id)) return [next, ...polls];
+  return polls.map(poll => poll.id === next.id ? latestPoll(poll, next) : poll);
+}
+
+export function mergeSnapshotPolls(
+  current: PollResponseDto[],
+  snapshot: PollResponseDto[],
+  preserveIds: ReadonlySet<string> = new Set(),
+): PollResponseDto[] {
+  const merged = new Map(snapshot.map(poll => [poll.id, poll]));
+  for (const poll of current) {
+    const fromSnapshot = merged.get(poll.id);
+    if (fromSnapshot) {
+      merged.set(poll.id, preserveIds.has(poll.id)
+        ? latestPoll(fromSnapshot, poll)
+        : latestPoll(poll, fromSnapshot));
+    } else if (preserveIds.has(poll.id)) {
+      merged.set(poll.id, poll);
+    }
+  }
+  return [...merged.values()];
+}
+
 function mergeById<T extends { id: string }>(
   snapshotItems: T[],
   liveItems: T[],
@@ -146,7 +177,7 @@ export function mergeEngagementSnapshot(
       preserveLiveIds,
       removedIds,
     ),
-    livePolls: mergeById(snapshot.polls, current.livePolls, preserveLiveIds, removedIds),
+    livePolls: mergeSnapshotPolls(current.livePolls, snapshot.polls, preserveLiveIds),
     upNext: authoritativeUpNext(snapshot.upNext).map((item) => ({
         id: item.id,
         type: item.type,

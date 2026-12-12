@@ -31,6 +31,19 @@ describe("SocketLeaseManager", () => {
     newPage.release(); status.release();
   });
 
+  it("opens a single transport when initial session hydration finishes during import", async () => {
+    const socket = { disconnect: vi.fn(), connect: vi.fn() };
+    const pending = deferred<typeof socket>();
+    const manager = new SocketLeaseManager(() => pending.promise);
+    const acquiring = manager.acquire();
+    manager.setIdentity("anonymous");
+    pending.resolve(socket);
+    const lease = await acquiring;
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    lease.release();
+  });
+
   it("records idle identity without opening a socket and refreshes an in-flight creation once", async () => {
     let handshake = "alice";
     let cookie = "alice";

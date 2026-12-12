@@ -1163,6 +1163,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The displayed episode changed. Refresh Studio before submitting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioEpisodeConflictDto"
+                }
+              }
+            }
           }
         },
         "summary": "Launch a poll",
@@ -1227,6 +1237,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The displayed episode changed. Refresh Studio before submitting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioEpisodeConflictDto"
+                }
+              }
+            }
           }
         },
         "summary": "Set pinned topic",
@@ -1256,6 +1276,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChatMessageResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The displayed episode changed. Refresh Studio before submitting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioEpisodeConflictDto"
                 }
               }
             }
@@ -5298,6 +5328,12 @@
       "CreatePollDto": {
         "type": "object",
         "properties": {
+          "expectedEpisodeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Episode shown in Studio. A handover returns 409."
+          },
           "question": {
             "type": "string",
             "minLength": 1,
@@ -5325,9 +5361,36 @@
           "options"
         ]
       },
+      "StudioEpisodeConflictDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 409
+          },
+          "error": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "statusCode",
+          "error",
+          "message"
+        ]
+      },
       "PinTopicDto": {
         "type": "object",
         "properties": {
+          "expectedEpisodeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Episode shown in Studio. A handover returns 409."
+          },
           "text": {
             "type": "string",
             "maxLength": 280
@@ -5375,6 +5438,12 @@
       "BoothChatDto": {
         "type": "object",
         "properties": {
+          "expectedEpisodeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Episode shown in Studio. A handover returns 409."
+          },
           "content": {
             "type": "string",
             "minLength": 1,

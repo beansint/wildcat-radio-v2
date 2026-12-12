@@ -180,6 +180,7 @@ export * from './stationRevokeResponseDto.ts';
 export * from './strikeDto.ts';
 export * from './strikeDtoLevel.ts';
 export * from './studioAttendeeDto.ts';
+export * from './studioEpisodeConflictDto.ts';
 export * from './studioEpisodeDto.ts';
 export * from './studioHandoverResultDto.ts';
 export * from './studioNextUpDjDto.ts';

@@ -36,6 +36,7 @@ import type {
   StationDeviceDto,
   StationHandoffResponseDto,
   StationRevokeResponseDto,
+  StudioEpisodeConflictDto,
   StudioHandoverResultDto,
   StudioQueueResponseDto,
   StudioRosterEntryDto,
@@ -460,7 +461,7 @@ export const getCreatePollQueryKey = (createPollDto?: CreatePollDto,) => {
     }
 
 
-export const getCreatePollQueryOptions = <TData = Awaited<ReturnType<typeof createPoll>>, TError = unknown>(createPollDto: CreatePollDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof createPoll>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getCreatePollQueryOptions = <TData = Awaited<ReturnType<typeof createPoll>>, TError = StudioEpisodeConflictDto>(createPollDto: CreatePollDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof createPoll>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -479,10 +480,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type CreatePollQueryResult = NonNullable<Awaited<ReturnType<typeof createPoll>>>
-export type CreatePollQueryError = unknown
+export type CreatePollQueryError = StudioEpisodeConflictDto
 
 
-export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TError = unknown>(
+export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TError = StudioEpisodeConflictDto>(
  createPollDto: CreatePollDto, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof createPoll>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof createPoll>>,
@@ -492,7 +493,7 @@ export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TError = unknown>(
+export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TError = StudioEpisodeConflictDto>(
  createPollDto: CreatePollDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof createPoll>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof createPoll>>,
@@ -502,7 +503,7 @@ export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TError = unknown>(
+export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TError = StudioEpisodeConflictDto>(
  createPollDto: CreatePollDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof createPoll>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -510,7 +511,7 @@ export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TE
  * @summary Launch a poll
  */
 
-export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TError = unknown>(
+export function useCreatePoll<TData = Awaited<ReturnType<typeof createPoll>>, TError = StudioEpisodeConflictDto>(
  createPollDto: CreatePollDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof createPoll>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -674,7 +675,7 @@ export const getSetPinnedTopicQueryKey = (pinTopicDto?: PinTopicDto,) => {
     }
 
 
-export const getSetPinnedTopicQueryOptions = <TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = unknown>(pinTopicDto: PinTopicDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof setPinnedTopic>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getSetPinnedTopicQueryOptions = <TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = StudioEpisodeConflictDto>(pinTopicDto: PinTopicDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof setPinnedTopic>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -693,10 +694,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type SetPinnedTopicQueryResult = NonNullable<Awaited<ReturnType<typeof setPinnedTopic>>>
-export type SetPinnedTopicQueryError = unknown
+export type SetPinnedTopicQueryError = StudioEpisodeConflictDto
 
 
-export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = unknown>(
+export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = StudioEpisodeConflictDto>(
  pinTopicDto: PinTopicDto, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof setPinnedTopic>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof setPinnedTopic>>,
@@ -706,7 +707,7 @@ export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTop
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = unknown>(
+export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = StudioEpisodeConflictDto>(
  pinTopicDto: PinTopicDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof setPinnedTopic>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof setPinnedTopic>>,
@@ -716,7 +717,7 @@ export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTop
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = unknown>(
+export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = StudioEpisodeConflictDto>(
  pinTopicDto: PinTopicDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof setPinnedTopic>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -724,7 +725,7 @@ export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTop
  * @summary Set pinned topic
  */
 
-export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = unknown>(
+export function useSetPinnedTopic<TData = Awaited<ReturnType<typeof setPinnedTopic>>, TError = StudioEpisodeConflictDto>(
  pinTopicDto: PinTopicDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof setPinnedTopic>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -788,7 +789,7 @@ export const getPostBoothChatQueryKey = (boothChatDto?: BoothChatDto,) => {
     }
 
 
-export const getPostBoothChatQueryOptions = <TData = Awaited<ReturnType<typeof postBoothChat>>, TError = unknown>(boothChatDto: BoothChatDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof postBoothChat>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getPostBoothChatQueryOptions = <TData = Awaited<ReturnType<typeof postBoothChat>>, TError = StudioEpisodeConflictDto>(boothChatDto: BoothChatDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof postBoothChat>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -807,10 +808,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type PostBoothChatQueryResult = NonNullable<Awaited<ReturnType<typeof postBoothChat>>>
-export type PostBoothChatQueryError = unknown
+export type PostBoothChatQueryError = StudioEpisodeConflictDto
 
 
-export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat>>, TError = unknown>(
+export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat>>, TError = StudioEpisodeConflictDto>(
  boothChatDto: BoothChatDto, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof postBoothChat>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof postBoothChat>>,
@@ -820,7 +821,7 @@ export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat>>, TError = unknown>(
+export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat>>, TError = StudioEpisodeConflictDto>(
  boothChatDto: BoothChatDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof postBoothChat>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof postBoothChat>>,
@@ -830,7 +831,7 @@ export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat>>, TError = unknown>(
+export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat>>, TError = StudioEpisodeConflictDto>(
  boothChatDto: BoothChatDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof postBoothChat>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -838,7 +839,7 @@ export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat
  * @summary Post booth chat
  */
 
-export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat>>, TError = unknown>(
+export function usePostBoothChat<TData = Awaited<ReturnType<typeof postBoothChat>>, TError = StudioEpisodeConflictDto>(
  boothChatDto: BoothChatDto, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof postBoothChat>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

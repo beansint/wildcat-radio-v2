@@ -21,7 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const announcement = await readPublic<AnnouncementPublicDto>(getAnnouncementsPublicControllerGetOneQueryKey(ref), false);
   // A DRAFT/PENDING_REVIEW/REJECTED/ARCHIVED/unknown ref all 404
   // identically at the API — fall back, with no title leak either way.
-  if (!announcement) return FALLBACK_METADATA;
+  // Any other failure keeps the site's title: the browser may still load it.
+  if (!announcement) return announcement === null ? FALLBACK_METADATA : {};
   const description = toParagraphs(announcement.content)[0] ?? "Read the full announcement on Wildcat Radio.";
   return {
     title: announcement.title,

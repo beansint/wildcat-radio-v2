@@ -236,10 +236,9 @@ export default function StudioPage() {
   // Same query key `AttendancePanel` uses, so React Query dedupes the two
   // callers onto a single request rather than polling `/studio/today` twice.
   const todayQuery = useGetStudioToday<StudioTodayDto>({
-    // Started next to the session check rather than after it; shown only once unlocked.
-    query: { enabled: unlocked || sessionQuery.isPending, refetchInterval: 15_000 },
+    query: { enabled: unlocked, refetchInterval: 15_000 },
   });
-  const today = unlocked ? todayQuery.data : undefined;
+  const today = todayQuery.data;
   const pollForm = useForm<PollForm>({
     resolver: zodResolver(pollSchema),
     defaultValues: { question: "", options: "OPM throwbacks\nLo-fi chill", visibility: "PUBLIC" },

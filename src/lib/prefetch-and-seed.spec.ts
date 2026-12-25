@@ -4,6 +4,7 @@ import type { SessionUser } from "@/lib/auth/client";
 import { createIdentityQueryClient, retireIdentityQueryClient } from "@/lib/auth/identity-query-client";
 import { prefetchPrivateRoute, privateRouteQueries } from "@/lib/private-prefetch";
 import { seedQueries } from "@/lib/query-seed";
+import { readPublic, Seeded } from "@/lib/server-seed";
 
 const user = (role: string): SessionUser => ({ id: role, email: "", name: "", emailVerified: true, role });
 
@@ -26,6 +27,28 @@ describe("server seed", () => {
     await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe("fresh"));
     expect(queryFn).toHaveBeenCalledTimes(1);
     unsubscribe();
+  });
+});
+
+describe("server reads", () => {
+  it("tells a missing page from an outage, and only keeps an answer", async () => {
+    const statuses = [503, 200, 404];
+    const fetchMock = vi.fn(async () => new Response('{"name":"Show"}', { status: statuses.shift() }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await readPublic(["/api/shows/a"], false)).toBeUndefined();
+    expect(await readPublic(["/api/shows/a"], false)).toEqual({ name: "Show" });
+    expect(await readPublic(["/api/shows/a"], false)).toEqual({ name: "Show" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await readPublic(["/api/shows/gone"], false)).toBeNull();
+  });
+
+  it("renders without a slow answer after a second", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    const page = Seeded({ queries: [{ queryKey: ["/api/slow"], revalidate: false }], children: null });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect((await page).props.entries).toEqual([]);
+    vi.useRealTimers();
   });
 });
 

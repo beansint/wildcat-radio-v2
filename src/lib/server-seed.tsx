@@ -19,8 +19,9 @@ const freshReads = new Map<string, { until: number; value: Promise<unknown> }>()
 
 /**
  * Anonymous read of a public endpoint, shared between `generateMetadata` and the
- * page within one request. Never throws and never forwards cookies. Failures are
- * `undefined` (Next only stores 200 responses, so they are not cached either).
+ * page within one request. Never throws and never forwards cookies. A 404 is
+ * `null` and any other failure `undefined`, so an outage is not taken for a
+ * missing page (Next only stores 200 responses, so neither is cached).
  *
  * @param revalidate seconds the response may be reused, or `false` for a fresh read
  */
@@ -45,18 +46,19 @@ async function fetchPublic(url: string, init: RequestInit): Promise<unknown> {
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
       ...init,
     });
-  } catch {
-    return undefined;
+  } catch (error) {
+    // `customFetch` puts the status first in its message.
+    return error instanceof Error && error.message.startsWith("404 ") ? null : undefined;
   }
 }
 
 /** Generated query keys are `[path, params?]`, which is also exactly the request URL. */
-export async function readPublic<T>(queryKey: QueryKey, revalidate: number | false): Promise<T | undefined> {
+export async function readPublic<T>(queryKey: QueryKey, revalidate: number | false): Promise<T | null | undefined> {
   const [path, params] = queryKey as [string, Record<string, string | number>?];
   const search = params
     ? `?${new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)]))}`
     : "";
-  return (await readUrl(`${path}${search}`, revalidate)) as T | undefined;
+  return (await readUrl(`${path}${search}`, revalidate)) as T | null | undefined;
 }
 
 /**
@@ -93,7 +95,7 @@ export async function Seeded({
   );
   const entries = queries
     .map((query, i) => [query.queryKey, data[i]] as const)
-    .filter(([, value]) => value !== undefined);
+    .filter(([, value]) => value != null);
   return (
     <QuerySeed entries={entries} now={now}>
       {children}

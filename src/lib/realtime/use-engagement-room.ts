@@ -434,6 +434,7 @@ export function useEngagementRoom(
   return {
     messages,
     polls,
+    pollsLoading: !state.loaded,
     selectedOptions,
     receipts,
     upNext,

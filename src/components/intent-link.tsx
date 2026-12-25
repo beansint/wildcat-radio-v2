@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useSession, type SessionUser } from "@/lib/auth/client";
 
-/** Long enough to skip links the pointer only crosses, short enough to beat the click. */
+/** Long enough to skip links a pointer or a scrolling finger only crosses, short enough to beat the click. */
 const DWELL_MS = 60;
 
 const loadPrivatePrefetch = () => import("@/lib/private-prefetch");
@@ -30,6 +30,7 @@ export function IntentLink({
   onFocus,
   onBlur,
   onTouchStart,
+  onTouchMove,
   ...props
 }: ComponentProps<typeof Link> & { href: string }) {
   const client = useQueryClient();
@@ -91,7 +92,11 @@ export function IntentLink({
       }}
       onTouchStart={(event) => {
         onTouchStart?.(event);
-        prefetch();
+        start();
+      }}
+      onTouchMove={(event) => {
+        onTouchMove?.(event);
+        cancel();
       }}
     />
   );

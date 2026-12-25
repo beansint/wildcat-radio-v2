@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const show = await readPublic<ShowPublicDto>(getGetShowPublicQueryKey(slug), false);
   // Unknown/deleted slug 404s at the API (PUB-C-04) — fall back to a
   // generic not-found title/description rather than failing the route.
-  if (!show) return FALLBACK_METADATA;
+  // Any other failure keeps the site's title: the browser may still load it.
+  if (!show) return show === null ? FALLBACK_METADATA : {};
   const description = show.description ?? `Listen to ${show.name} on Wildcat Radio.`;
   return {
     title: show.name,

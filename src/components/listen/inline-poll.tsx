@@ -12,6 +12,7 @@ interface InlinePollProps {
   onVote: (input: { pollId: string; optionId: string }) => Promise<unknown>;
   votePending: boolean;
   voteError: string | null;
+  loading: boolean;
   disabled: boolean;
 }
 
@@ -21,6 +22,7 @@ export function InlinePoll({
   onVote,
   votePending,
   voteError,
+  loading,
   disabled,
 }: InlinePollProps) {
   const [localError, setLocalError] = useState<string | null>(null);
@@ -49,7 +51,7 @@ export function InlinePoll({
       </div>
 
       {!poll ? (
-        <div className="wc-muted text-sm">No live poll right now.</div>
+        <div className="wc-muted text-sm">{loading ? "Loading poll..." : "No live poll right now."}</div>
       ) : (
         <>
           <div className="font-semibold mb-2">{poll.question}</div>

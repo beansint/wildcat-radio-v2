@@ -153,6 +153,7 @@ export function ListenClient() {
           onVote={engagement.vote}
           votePending={engagement.votePending}
           voteError={engagement.voteError}
+          pollsLoading={engagement.pollsLoading}
           isLive={isLive}
           chatRestriction={restrictions.chat}
           voteRestriction={restrictions.voting}

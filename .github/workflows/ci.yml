@@ -1,7 +1,9 @@
 name: CI
 
-# Fast feedback for development; coverage/build run for main or on demand.
-# Feature handoff does not wait for remote CI. See docs/testing/verification-policy.md.
+# Each lane (checks, browser, audit) runs only for content that has not passed
+# yet (scripts/ci-gate.mjs), so a merge, a release PR and `main` reuse the PR's
+# result. Feature handoff does not wait for remote CI. See
+# docs/testing/verification-policy.md.
 
 on:
   pull_request:
@@ -16,8 +18,8 @@ on:
     - cron: '17 3 * * 1'
   workflow_dispatch:
     inputs:
-      full:
-        description: Run coverage and the production build
+      force:
+        description: Run every lane, even if this content already passed
         type: boolean
         default: true
 
@@ -29,80 +31,169 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
 
 jobs:
-  verify:
-    name: lint · typecheck · unit tests
+  checks:
+    name: lint · typecheck · unit tests · audit
     if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    env:
-      # `next build` reads the API origin, which now throws in production
-      # rather than falling back to a wrong port. CI is not production, but the
-      # build still needs a syntactically valid origin to prerender against.
-      NEXT_PUBLIC_API_URL: http://localhost:3010
-      NEXT_PUBLIC_SITE_URL: http://localhost:3011
-
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.32.1
+      - name: Which lanes still need to run
+        id: gate
+        run: node scripts/ci-gate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
+        if: steps.gate.outputs.checks == 'run' || github.event_name == 'push'
         with:
           node-version: 22
-          cache: pnpm
+          package-manager-cache: false
+
+      - name: Restore node_modules
+        id: deps
+        if: steps.gate.outputs.checks == 'run' || github.event_name == 'push'
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', 'patches/**') }}
+          lookup-only: ${{ steps.gate.outputs.checks != 'run' }}
+
+      - name: Run when this content is untested, or a push has no caches to share
+        # Pull requests can only read caches saved by their base branch, so the
+        # first push after a lockfile change runs in full to fill them.
+        if: steps.gate.outputs.checks == 'run' || (steps.deps.outcome == 'success' && steps.deps.outputs.cache-hit != 'true')
+        run: echo RUN=true >> "$GITHUB_ENV"
+
+      # Scripts run through `node --run`: with node_modules restored, pnpm is
+      # only needed to install or audit.
+      - uses: pnpm/action-setup@v6
+        if: steps.gate.outputs.audit == 'run' || (steps.deps.outcome == 'success' && steps.deps.outputs.cache-hit != 'true')
+        with:
+          version: 10.32.1
 
       - name: Install
+        if: steps.deps.outcome == 'success' && steps.deps.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm run lint
+      - name: Restore the ESLint cache
+        if: env.RUN == 'true'
+        uses: actions/cache@v6
+        with:
+          path: .eslintcache
+          key: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs') }}-${{ github.sha }}
+          restore-keys: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs') }}-
 
-      - name: Typecheck
-        run: pnpm run typecheck
+      - parallel:
+          - name: Lint
+            if: env.RUN == 'true'
+            run: node --run lint -- --cache --cache-strategy content
+          - name: Typecheck
+            if: env.RUN == 'true'
+            run: node --run typecheck
+          - name: Unit tests
+            if: env.RUN == 'true'
+            run: node --test scripts/ci-gate.test.mjs && node --run test:unit
+          - name: Reject high and critical dependency advisories
+            if: steps.gate.outputs.audit == 'run'
+            run: pnpm audit --audit-level high
 
-      - name: Unit tests
-        if: github.ref != 'refs/heads/main' && github.base_ref != 'main' && !(github.event_name == 'workflow_dispatch' && inputs.full)
-        run: pnpm run test:unit
-
-      - name: Unit tests + coverage (full validation)
-        if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || (github.event_name == 'workflow_dispatch' && inputs.full)
-        run: pnpm run test:coverage
-
-      - name: Production build (full validation)
-        if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || (github.event_name == 'workflow_dispatch' && inputs.full)
-        run: pnpm run build
+      - name: Record what passed
+        run: date -u +%FT%TZ > "$RUNNER_TEMP/passed"
+      - parallel:
+          - uses: actions/upload-artifact@v7
+            if: env.RUN == 'true'
+            with: { name: '${{ steps.gate.outputs.checks_key }}', path: '${{ runner.temp }}/passed', retention-days: 14, overwrite: true }
+          - uses: actions/upload-artifact@v7
+            # One day: the advisory database changes even when the lockfile does not.
+            if: steps.gate.outputs.audit == 'run'
+            with: { name: '${{ steps.gate.outputs.audit_key }}', path: '${{ runner.temp }}/passed', retention-days: 1, overwrite: true }
 
   browser-mocked:
-    # Route-mocked Playwright specs: API and Socket.IO are fulfilled in the
-    # browser, so no backend or database runs here. Realtime engagement
-    # regressions (#153-#155) reached `dev` with lint/types/units all green.
-    name: mocked browser specs
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Production build plus route-mocked Playwright specs: API and Socket.IO are
+    # fulfilled in the browser, so no backend or database runs here. Realtime
+    # engagement regressions (#153-#155) reached `dev` with lint/types/units
+    # all green.
+    name: production build · mocked browser specs
+    if: github.event_name != 'schedule'
     # Pinned: Playwright 1.60 has no browser build for ubuntu-latest (26.04).
+    # This image already has every library headless Chromium needs.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.32.1
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+
+      - name: Which lanes still need to run
+        id: gate
+        run: node scripts/ci-gate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-node@v7
+        if: steps.gate.outputs.browser == 'run' || github.event_name == 'push'
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Install Chromium headless shell
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+          package-manager-cache: false
+
+      - name: Restore node_modules and Chromium
+        id: deps
+        if: steps.gate.outputs.browser == 'run' || github.event_name == 'push'
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            ~/.cache/ms-playwright
+          key: browser-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', 'patches/**') }}
+          lookup-only: ${{ steps.gate.outputs.browser != 'run' }}
+
+      - name: Run when this content is untested, or a push has no caches to share
+        # Pull requests can only read caches saved by their base branch, so the
+        # first push after a lockfile change runs in full to fill them.
+        if: steps.gate.outputs.browser == 'run' || (steps.deps.outcome == 'success' && steps.deps.outputs.cache-hit != 'true')
+        run: echo RUN=true >> "$GITHUB_ENV"
+
+      - name: Restore the Turbopack cache
+        # One save per branch and lockfile: it is ~85 MB, and more copies would
+        # evict the dependency caches.
+        if: env.RUN == 'true'
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.ref }}
+          restore-keys: next-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - uses: pnpm/action-setup@v6
+        if: steps.deps.outcome == 'success' && steps.deps.outputs.cache-hit != 'true'
+        with:
+          version: 10.32.1
+
+      - name: Install dependencies and Chromium
+        if: steps.deps.outcome == 'success' && steps.deps.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --only-shell chromium
+
       - name: Build, serve and run mocked specs
-        run: pnpm run test:e2e:mocked
+        if: env.RUN == 'true'
+        env:
+          # The checks job type-checks this commit.
+          SKIP_BUILD_TYPECHECK: '1'
+        run: node --run test:e2e:mocked
+
+      - name: Typecheck against the generated route types
+        if: env.RUN == 'true'
+        run: node --run typecheck
+
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-mocked
           path: |
@@ -110,19 +201,21 @@ jobs:
             test-results/
           retention-days: 14
 
+      - name: Record what passed
+        run: date -u +%FT%TZ > "$RUNNER_TEMP/passed"
+      - uses: actions/upload-artifact@v7
+        if: env.RUN == 'true'
+        with: { name: '${{ steps.gate.outputs.browser_key }}', path: '${{ runner.temp }}/passed', retention-days: 14, overwrite: true }
+
   audit:
-    name: dependency audit
+    name: weekly dependency audit
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.32.1
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - name: Reject high and critical dependency advisories
         run: pnpm audit --audit-level high

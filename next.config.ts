@@ -21,6 +21,9 @@ const MEDIA = resolveContentOrigin(MEDIA_HOST);
 const UPLOAD = resolveContentOrigin(UPLOAD_HOST);
 
 const nextConfig: NextConfig = {
+  // CI sets this because it type-checks the same commit with the native
+  // compiler (`pnpm typecheck`). Every other build still type-checks here.
+  typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === "1" },
   // Allow the dev server's /_next resources to load when the app is opened via
   // 127.0.0.1 (Next 16 treats it as cross-origin and blocks the dev JS bundle by
   // default, which silently breaks hydration during local testing). Dev-only —

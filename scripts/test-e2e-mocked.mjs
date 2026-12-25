@@ -39,7 +39,7 @@ Object.assign(env, {
 });
 
 function run(args) {
-  const result = spawnSync('pnpm', ['exec', ...args], { stdio: 'inherit', env });
+  const result = spawnSync(args[0], args.slice(1), { stdio: 'inherit', env });
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 

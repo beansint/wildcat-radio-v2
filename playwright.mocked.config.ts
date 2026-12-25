@@ -19,14 +19,16 @@ const port = new URL(process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3011')
 export default defineConfig({
   ...base,
   testMatch: MOCKED_SPECS,
-  // Mocked specs share no state, but serial keeps timing-sensitive realtime
-  // cases away from CPU contention on a 2-core runner.
-  workers: 1,
+  // Mocked specs share no state: each test fulfils its own API and socket.
+  // 255 runs (5x) passed with 3 workers on the CI runner (2026-12-25). CI
+  // runs on 4 cores (public repository); one is left for the Next server.
+  fullyParallel: true,
+  workers: 3,
   // This list is a merge gate: a spec that only passes on retry is flaky and
   // must be fixed or moved out, not retried green.
   retries: 0,
   webServer: {
-    command: `pnpm exec next start -p ${port}`,
+    command: `next start -p ${port}`,
     url: process.env.PLAYWRIGHT_BASE_URL,
     reuseExistingServer: false,
     timeout: 60_000,

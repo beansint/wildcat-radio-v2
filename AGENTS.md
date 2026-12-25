@@ -35,7 +35,7 @@ Rules: don't wrap groups in a real (non-paren) folder — it would inject that s
 
 | Rule | Enforced by |
 | --- | --- |
-| UI realtime/player flows must not regress with CI green | `browser-mocked` CI job runs `pnpm test:e2e:mocked` (route-mocked specs listed in `playwright.mocked.config.ts`) on every PR to `dev`/`main` |
+| UI realtime/player flows must not regress with CI green | `browser-mocked` CI job runs `pnpm test:e2e:mocked` (route-mocked specs listed in `playwright.mocked.config.ts`) on every PR and push to `dev`/`main` whose content has not passed yet |
 | A spec in the mocked gate needs no backend | `scripts/test-e2e-mocked.mjs` refuses to run when anything listens on the API port; CI has none |
 | No flaky spec in the mocked gate | `playwright.mocked.config.ts` sets `retries: 0` |
 | Dependency advisories surface without a push | `audit` job also runs weekly via `schedule:` in `.github/workflows/ci.yml` |

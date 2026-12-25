@@ -243,8 +243,9 @@ export function StreamProvider({ children }: { children: ReactNode }) {
     async (url: string, attempt: { isCurrent: () => boolean }) => {
       const audio = audioRef.current;
       if (!audio) return;
-      // Lazy-import hls.js to avoid SSR issues
-      const { default: Hls } = await import("hls.js");
+      // Lazy-import to avoid SSR issues. The light build plays everything the station
+      // sends (one muxed AAC rendition); it only drops subtitles, DRM and alternate audio.
+      const { default: Hls } = await import("hls.js/light");
       if (!attempt.isCurrent()) return;
 
       const onPlayRejected = (error: unknown) => {

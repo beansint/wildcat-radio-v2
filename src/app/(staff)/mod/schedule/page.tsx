@@ -12,15 +12,20 @@
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useListShowsAdmin, getListShowsAdminQueryKey } from "@/lib/api/endpoints/shows/shows";
-import { useRosterControllerList } from "@/lib/api/endpoints/roster/roster";
+import {
+  useListShowsAdmin,
+  getListShowsAdminQueryKey,
+  useRosterControllerList,
+} from "@/lib/api/client";
 import type { ShowDto, RosterEntryDto } from "@/lib/api/model";
 import { buildScheduleFromShows, toDaypartGrid, WEEKDAYS } from "@/lib/schedule/grid";
 import type { Weekday, Cadence } from "@/lib/mod/types";
 import type { ScheduleSourceShow } from "@/lib/schedule/grid";
 import { Button } from "@/components/ui/button";
-import { ShowFormDialog } from "@/components/mod/show-form-dialog";
 import { OccurrencesPanel } from "@/components/mod/occurrences-panel";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+const ShowFormDialog = lazyWhenIdle(() => import("@/components/mod/show-form-dialog").then((m) => m.ShowFormDialog));
 
 const DAY_HEADER: Record<Weekday, string> = {
   MON: "Mon",
@@ -51,7 +56,7 @@ export default function SchedulePage() {
   const grid = useMemo(() => {
     // `ShowDto.cadence` comes back as `ShowDtoCadence` (an untyped object) —
     // the backend spec doesn't declare a discriminated union for cadence, so
-    // orval generates a blob type. The runtime shape is `Cadence` 1:1 (see
+    // the generated type is a blob. The runtime shape is `Cadence` 1:1 (see
     // `src/lib/mod/types.ts`), which is what `buildScheduleFromShows` needs.
     const sourceShows: ScheduleSourceShow[] = shows.map((s) => ({
       id: s.id,

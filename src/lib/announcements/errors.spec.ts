@@ -6,7 +6,6 @@ import { describe, it, expect } from "vitest";
 import {
   humanizeAnnouncementError,
   validateScheduledFor,
-  validateRejectionReason,
 } from "./errors";
 
 function errorWith(status: number, body: string): Error {
@@ -75,23 +74,5 @@ describe("ANN-U-06: schedule validation blocks a past instant", () => {
   it("rejects an unparseable value", () => {
     const result = validateScheduledFor("not-a-date");
     expect(result.ok).toBe(false);
-  });
-});
-
-describe("ANN-U-07: reject reason required", () => {
-  it("blocks an empty reason", () => {
-    expect(validateRejectionReason("").ok).toBe(false);
-  });
-
-  it("blocks a whitespace-only reason", () => {
-    expect(validateRejectionReason("   \n\t  ").ok).toBe(false);
-  });
-
-  it("accepts a non-empty reason and preserves it verbatim", () => {
-    const result = validateRejectionReason("  Needs a source link.  ");
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value).toBe("  Needs a source link.  ");
-    }
   });
 });

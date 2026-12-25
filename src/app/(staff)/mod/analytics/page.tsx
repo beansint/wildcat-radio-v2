@@ -29,7 +29,7 @@ import {
   useGetAnalyticsOverview,
   useGetAnalyticsShows,
   useGetAnalyticsDayparts,
-} from "@/lib/api/endpoints/analytics/analytics";
+} from "@/lib/api/client";
 import type {
   AnalyticsDaypartDto,
   AnalyticsOverviewDto,
@@ -42,9 +42,8 @@ import { SegTabs } from "@/components/mod/seg-tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RetentionCurve, type RetentionSeries } from "@/components/mod/analytics/retention-curve";
+import type { RetentionSeries } from "@/components/mod/analytics/retention-curve";
 import { DaypartHeatmap } from "@/components/mod/analytics/daypart-heatmap";
-import { EngagementScatter } from "@/components/mod/analytics/engagement-scatter";
 import {
   formatCount,
   formatDecimal,
@@ -53,6 +52,14 @@ import {
   toIsoDate,
   type PeriodKey,
 } from "@/lib/analytics/view";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+/** Holds the plot's height while Recharts loads, so nothing below it moves. */
+const chartPlaceholder = (height: number) => function ChartPlaceholder() {
+  return <div style={{ height }} />;
+};
+const RetentionCurve = lazyWhenIdle(() => import("@/components/mod/analytics/retention-curve").then((m) => m.RetentionCurve), chartPlaceholder(224));
+const EngagementScatter = lazyWhenIdle(() => import("@/components/mod/analytics/engagement-scatter").then((m) => m.EngagementScatter), chartPlaceholder(246));
 
 const PERIOD_TABS = [
   { key: "p30", label: "Last 30 days" },

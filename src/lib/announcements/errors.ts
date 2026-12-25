@@ -50,12 +50,3 @@ export function validateScheduledFor(iso: string): ScheduleValidation {
   }
   return { ok: true };
 }
-
-export type RejectionReasonValidation = { ok: true; value: string } | { ok: false; message: string };
-
-export function validateRejectionReason(text: string): RejectionReasonValidation {
-  if (text.trim().length === 0) {
-    return { ok: false, message: "A rejection reason is required." };
-  }
-  return { ok: true, value: text };
-}

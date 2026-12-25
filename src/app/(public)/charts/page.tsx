@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { ChartsClient } from "./charts-client";
+import { getChartsPublicControllerGetCurrentQueryKey } from "@/lib/api/client";
+import { Seeded } from "@/lib/server-seed";
 import { openGraphFor } from "@/lib/content/og";
 
 export const metadata: Metadata = {
@@ -13,6 +15,12 @@ export const metadata: Metadata = {
   }),
 };
 
+export const revalidate = 60;
+
 export default function ChartsPage() {
-  return <ChartsClient />;
+  return (
+    <Seeded queries={[{ queryKey: getChartsPublicControllerGetCurrentQueryKey(), revalidate }]}>
+      <ChartsClient />
+    </Seeded>
+  );
 }

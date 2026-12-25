@@ -11,9 +11,9 @@
  * replaces it (only shown when true).
  */
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { Pin } from "lucide-react";
-import { useAnnouncementsPublicControllerList } from "@/lib/api/endpoints/announcements-public/announcements-public";
+import { useAnnouncementsPublicControllerList } from "@/lib/api/client";
 import { selectHero } from "@/lib/announcements/list-view";
 import { announcementPath } from "@/lib/announcements/public-url";
 import { filterAllowedPhotoUrls, toParagraphs } from "@/lib/content/format";

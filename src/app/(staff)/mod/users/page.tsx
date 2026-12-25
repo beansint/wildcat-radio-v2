@@ -30,8 +30,9 @@ import { ListFilter } from "lucide-react";
 import {
   useUsersControllerSearchUsers,
   getUsersControllerSearchUsersQueryKey,
-} from "@/lib/api/endpoints/users/users";
-import { moderationControllerStrike, moderationControllerAction } from "@/lib/api/endpoints/moderation/moderation";
+  moderationControllerStrike,
+  moderationControllerAction,
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import {
   UsersControllerSearchUsersClass,
@@ -44,12 +45,14 @@ import { DataTable, type DataTableColumn } from "@/components/mod/data-table";
 import { TableToolbar } from "@/components/mod/table-toolbar";
 import { TablePagination } from "@/components/mod/table-pagination";
 import { StatusPill } from "@/components/mod/status-pill";
-import { StrikeDialog } from "@/components/mod/strike-dialog";
 import { ConfirmDialog } from "@/components/mod/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { RenameDialog } from "@/components/mod/users/rename-dialog";
 import { ViewDialog } from "@/components/mod/users/view-dialog";
 import { userStatus } from "@/components/mod/users/status";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+const StrikeDialog = lazyWhenIdle(() => import("@/components/mod/strike-dialog").then((m) => m.StrikeDialog));
+const RenameDialog = lazyWhenIdle(() => import("@/components/mod/users/rename-dialog").then((m) => m.RenameDialog));
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 350;

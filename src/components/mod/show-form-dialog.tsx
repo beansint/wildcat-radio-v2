@@ -26,7 +26,7 @@ import {
   showsControllerUpdate,
   showsControllerRemove,
   showsControllerArchive,
-} from "@/lib/api/endpoints/shows/shows";
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { ShowDto, RosterEntryDto } from "@/lib/api/model";
 import type { Cadence, Weekday } from "@/lib/mod/types";
@@ -165,7 +165,7 @@ export function ShowFormDialog({
   const isEdit = !!show;
   // `ShowDto.cadence` comes back as `ShowDtoCadence` (an untyped object) —
   // the backend spec doesn't declare a discriminated union for cadence, so
-  // orval generates a blob type. The runtime shape is `Cadence` 1:1 (see
+  // the generated type is a blob. The runtime shape is `Cadence` 1:1 (see
   // `src/lib/mod/types.ts`).
   const cadence = show?.cadence as Cadence | undefined;
   // A ONE_TIME cadence should never reach this dialog (see note above); it

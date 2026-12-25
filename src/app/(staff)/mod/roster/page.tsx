@@ -15,14 +15,16 @@ import {
   useRosterControllerList,
   getRosterControllerListQueryKey,
   rosterControllerUpdate,
-} from "@/lib/api/endpoints/roster/roster";
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { RosterEntryDto } from "@/lib/api/model";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { RosterFormDialog } from "@/components/mod/roster-form-dialog";
 import { ConfirmDialog } from "@/components/mod/confirm-dialog";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+const RosterFormDialog = lazyWhenIdle(() => import("@/components/mod/roster-form-dialog").then((m) => m.RosterFormDialog));
 
 type DialogState =
   | { mode: "closed" }

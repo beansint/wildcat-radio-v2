@@ -15,7 +15,7 @@ labels: ["epic", "frontend"]
 
 ## Playbook checklist
 - [ ] Acceptance written · riskiest part first · kill/pivot criteria
-- [ ] Contract-first: consume the codegen'd API client (orval from backend OpenAPI)
+- [ ] Contract-first: consume the codegen'd API client (generated from backend OpenAPI)
 - [ ] Tests: **1 golden + 1 edge** Playwright path (`e2e/<slug>.spec.ts`); a11y (keyboard/focus/tap)
 - [ ] Verify (evidence): ran real flow · console clean · checked network/state
 

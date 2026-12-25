@@ -6,12 +6,11 @@
 import { describe, it, expect } from "vitest";
 import {
   ANNOUNCEMENT_TAB_KEYS,
-  countsByTab,
   filterByTab,
   tabLabel,
   type AnnouncementLike,
 } from "../tabs";
-import { ANNOUNCEMENT_STATUSES, type AnnouncementStatus } from "@/lib/announcements/lifecycle";
+import { ANNOUNCEMENT_STATUSES } from "@/lib/announcements/lifecycle";
 
 const ITEMS: (AnnouncementLike & { id: string })[] = [
   { id: "1", status: "DRAFT" },
@@ -57,44 +56,6 @@ describe("filterByTab", () => {
   it("empty input yields an empty result for every tab", () => {
     for (const tab of ANNOUNCEMENT_TAB_KEYS) {
       expect(filterByTab([], tab)).toEqual([]);
-    }
-  });
-});
-
-describe("countsByTab", () => {
-  it("counts are real — one row counted in exactly one status tab, and 'all' is the total", () => {
-    const counts = countsByTab(ITEMS);
-    expect(counts).toEqual({
-      draft: 2,
-      pending: 1,
-      scheduled: 1,
-      published: 3,
-      rejected: 1,
-      archived: 1,
-      all: 9,
-    });
-    const sumOfStatusTabs = ANNOUNCEMENT_TAB_KEYS.filter((t) => t !== "all").reduce(
-      (sum, tab) => sum + counts[tab],
-      0,
-    );
-    expect(sumOfStatusTabs).toBe(counts.all);
-  });
-
-  it("zero rows -> every count is zero", () => {
-    const counts = countsByTab([]);
-    for (const tab of ANNOUNCEMENT_TAB_KEYS) {
-      expect(counts[tab]).toBe(0);
-    }
-  });
-
-  it("is exhaustive over every AnnouncementStatus value", () => {
-    for (const status of ANNOUNCEMENT_STATUSES as AnnouncementStatus[]) {
-      const counts = countsByTab([{ status }]);
-      const total = ANNOUNCEMENT_TAB_KEYS.filter((t) => t !== "all").reduce(
-        (sum, tab) => sum + counts[tab],
-        0,
-      );
-      expect(total).toBe(1);
     }
   });
 });

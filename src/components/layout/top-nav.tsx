@@ -1,13 +1,19 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { useSession, type SessionUser } from "@/lib/auth/client";
 import { getStaffPortalPath } from "@/lib/auth/staff-routing";
 import { useHydrated } from "@/lib/use-hydrated";
-import { AccountMenu } from "./account-menu";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+/** The menu's code is of no use to signed-out visitors. The stand-in is the same avatar, not yet clickable. */
+const AccountMenu = lazyWhenIdle(
+  () => import("./account-menu").then((m) => m.AccountMenu),
+  () => <button type="button" disabled aria-label="Account menu" className="wc-avatar h-9 w-9 block flex-none rounded-full" />,
+);
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },

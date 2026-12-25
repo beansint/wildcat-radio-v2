@@ -173,7 +173,6 @@ export function snapshotBody(episodeId: string, recentChat: unknown[] = []) {
 }
 
 export async function mockEngagement(page: Page, recentChat: unknown[] = []) {
-  await page.route('**/api/episodes/*/polls', (route) => json(route, []));
   await page.route('**/api/episodes/*/engagement-snapshot', (route) => {
     const episodeId = new URL(route.request().url()).pathname.split('/')[3];
     return json(route, snapshotBody(episodeId, recentChat));

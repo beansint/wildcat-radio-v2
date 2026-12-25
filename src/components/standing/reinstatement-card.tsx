@@ -5,7 +5,7 @@ import { Info, Send } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
-import { moderationControllerCreateReinstatement } from "@/lib/api/endpoints/moderation/moderation";
+import { moderationControllerCreateReinstatement } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";

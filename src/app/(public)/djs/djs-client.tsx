@@ -5,10 +5,10 @@
  * server-side and disappear from the next read as soon as they're
  * deactivated).
  */
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import Image from "next/image";
 import { Mic2 } from "lucide-react";
-import { useListDjsPublic } from "@/lib/api/endpoints/djs-public/djs-public";
+import { useListDjsPublic } from "@/lib/api/client";
 import { classifyQueryError, filterAllowedPhotoUrls } from "@/lib/content/format";
 import { initialsFor, monoClassFor } from "@/lib/content/cover";
 import { PublicEmpty, PublicGenericError, PublicRateLimited } from "@/components/public/public-states";

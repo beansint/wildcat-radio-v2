@@ -8,7 +8,7 @@
  * this. Falls back to the original marketing copy when the key has never
  * been written, so a fresh/empty registry never renders a blank hero.
  */
-import { useListSettings } from "@/lib/api/endpoints/settings/settings";
+import { useListSettings } from "@/lib/api/client";
 import type { PublicSettingDto } from "@/lib/api/model";
 
 const DEFAULT_TAGLINE =

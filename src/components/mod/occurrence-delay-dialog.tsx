@@ -11,7 +11,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { upsertShowOccurrence } from "@/lib/api/endpoints/shows/shows";
+import { upsertShowOccurrence } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { ShowOccurrenceAdminDto } from "@/lib/api/model";
 import { stationHhmm } from "@/lib/time/station";

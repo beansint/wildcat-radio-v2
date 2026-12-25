@@ -6,10 +6,10 @@
  * DJ Cha" subline is dropped here (see feature report) — the full roster
  * only exists on the per-show detail DTO.
  */
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import Image from "next/image";
 import { Mic2 } from "lucide-react";
-import { useListShowsPublic } from "@/lib/api/endpoints/shows-public/shows-public";
+import { useListShowsPublic } from "@/lib/api/client";
 import { classifyQueryError, filterAllowedPhotoUrls } from "@/lib/content/format";
 import { coverClassFor, initialsFor } from "@/lib/content/cover";
 import { PublicEmpty, PublicGenericError, PublicRateLimited } from "@/components/public/public-states";

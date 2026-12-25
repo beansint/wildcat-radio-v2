@@ -27,14 +27,15 @@ export interface ChartView {
   rows: ChartRow[];
 }
 
-export function chartView(input: ChartViewInput): ChartView {
+/** @param stable see `formatDate`: true until hydration is done */
+export function chartView(input: ChartViewInput, stable = false): ChartView {
   // Array.prototype.sort is a stable sort (guaranteed since ES2019), so
   // equal counts keep their original (server) order.
   const ranked = [...input.entries].sort((a, b) => b.count - a.count);
 
   return {
     isEmpty: input.entries.length === 0,
-    weekLabel: `Week of ${formatDate(input.weekOf)}`,
+    weekLabel: `Week of ${formatDate(input.weekOf, stable)}`,
     rows: ranked.map((entry, index) => ({ rank: index + 1, title: entry.title, count: entry.count })),
   };
 }

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { moderationControllerCreateReport } from "@/lib/api/endpoints/moderation/moderation";
+import { moderationControllerCreateReport } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { ScheduleClient } from "./schedule-client";
+import { getGetWeeklyScheduleQueryKey } from "@/lib/api/client";
+import { Seeded } from "@/lib/server-seed";
 import { openGraphFor } from "@/lib/content/og";
 
 export const metadata: Metadata = {
@@ -13,6 +15,12 @@ export const metadata: Metadata = {
   }),
 };
 
+export const revalidate = 60;
+
 export default function SchedulePage() {
-  return <ScheduleClient />;
+  return (
+    <Seeded queries={[{ queryKey: getGetWeeklyScheduleQueryKey(), revalidate }]}>
+      <ScheduleClient />
+    </Seeded>
+  );
 }

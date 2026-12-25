@@ -6,8 +6,8 @@
  * DJ Cha" subline is dropped here too (see feature report / shows/page.tsx).
  */
 import Image from "next/image";
-import Link from "next/link";
-import { useListShowsPublic } from "@/lib/api/endpoints/shows-public/shows-public";
+import { IntentLink as Link } from "@/components/intent-link";
+import { useListShowsPublic } from "@/lib/api/client";
 import { filterAllowedPhotoUrls } from "@/lib/content/format";
 import { coverClassFor, initialsFor } from "@/lib/content/cover";
 

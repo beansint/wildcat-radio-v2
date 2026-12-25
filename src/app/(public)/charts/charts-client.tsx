@@ -7,18 +7,20 @@
  * so the prototype's artist subline is dropped (see feature report).
  */
 import { TrendingUp } from "lucide-react";
-import { useChartsPublicControllerGetCurrent } from "@/lib/api/endpoints/charts-public/charts-public";
+import { useChartsPublicControllerGetCurrent } from "@/lib/api/client";
 import { chartView } from "@/lib/charts/view";
 import { classifyQueryError } from "@/lib/content/format";
+import { useHydrated } from "@/lib/use-hydrated";
 import { PublicEmpty, PublicGenericError, PublicRateLimited } from "@/components/public/public-states";
 
 export function ChartsClient() {
+  const hydrated = useHydrated();
   const query = useChartsPublicControllerGetCurrent({ query: { retry: false } });
   const err = query.isError ? classifyQueryError(query.error) : null;
   const data = query.data;
 
   const view = data
-    ? chartView({ weekOf: data.weekOf ?? new Date().toISOString(), entries: data.entries })
+    ? chartView({ weekOf: data.weekOf ?? new Date().toISOString(), entries: data.entries }, !hydrated)
     : null;
   const weekLabel = data?.weekOf ? view!.weekLabel : "This week";
 

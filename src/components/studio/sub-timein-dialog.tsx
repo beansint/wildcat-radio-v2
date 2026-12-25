@@ -10,7 +10,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
-import { getGetStudioTodayQueryKey, useListStudioRoster, timeInStudio } from "@/lib/api/endpoints/studio/studio";
+import { getGetStudioTodayQueryKey, useListStudioRoster, timeInStudio } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { StudioRosterEntryDto } from "@/lib/api/model";
 import {

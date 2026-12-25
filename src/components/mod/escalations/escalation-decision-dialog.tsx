@@ -21,8 +21,8 @@ import { Scale, RotateCcw } from "lucide-react";
 import {
   moderationControllerResolveAppeal,
   moderationControllerApproveReinstatement,
-} from "@/lib/api/endpoints/moderation/moderation";
-import { getAdminControllerGetEscalationsQueryKey } from "@/lib/api/endpoints/admin/admin";
+  getAdminControllerGetEscalationsQueryKey,
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { AppealDtoStatus } from "@/lib/api/model";
 import type { AppealDto, ReinstatementRequestDto } from "@/lib/api/model";

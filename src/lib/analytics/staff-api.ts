@@ -1,4 +1,4 @@
-import { getAnalyticsEpisode, getAnalyticsEpisodes } from "@/lib/api/endpoints/analytics/analytics";
+import { getAnalyticsEpisode, getAnalyticsEpisodes } from "@/lib/api/client";
 import type {
   AnalyticsCoverageDto,
   AnalyticsEpisodeDto,

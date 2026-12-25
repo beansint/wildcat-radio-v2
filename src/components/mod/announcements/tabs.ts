@@ -72,33 +72,6 @@ export function tabStatusParam(tab: AnnouncementTabKey): AnnouncementStatus | un
   return tab === "all" ? undefined : TAB_STATUS[tab];
 }
 
-/** Exhaustive over every status — a row never falls into two tabs or zero tabs. */
-export function countsByTab<T extends AnnouncementLike>(
-  items: readonly T[],
-): Record<AnnouncementTabKey, number> {
-  const counts: Record<AnnouncementTabKey, number> = {
-    draft: 0,
-    pending: 0,
-    scheduled: 0,
-    published: 0,
-    rejected: 0,
-    archived: 0,
-    all: items.length,
-  };
-
-  for (const item of items) {
-    for (const tab of ANNOUNCEMENT_TAB_KEYS) {
-      if (tab === "all") continue;
-      if (TAB_STATUS[tab] === item.status) {
-        counts[tab] += 1;
-        break;
-      }
-    }
-  }
-
-  return counts;
-}
-
 /**
  * Tab badges from the server's whole-table `countsByStatus`, so they describe
  * the station rather than the page currently in hand. An absent status key

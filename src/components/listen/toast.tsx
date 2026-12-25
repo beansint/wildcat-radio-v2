@@ -76,12 +76,6 @@ export function pushToast(message: string): void {
   setTimeout(() => dismiss(id), TOAST_MS);
 }
 
-/** Test/reset seam — clears the queue without waiting out the timers. */
-export function clearToasts(): void {
-  toasts = [];
-  emit();
-}
-
 /**
  * Renders the toast stack. Mount exactly once, near the root.
  */

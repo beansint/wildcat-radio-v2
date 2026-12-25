@@ -25,7 +25,8 @@ import {
   setPinnedTopic,
   getGetStudioTodayQueryKey,
   useGetStudioToday,
-} from "@/lib/api/endpoints/studio/studio";
+  getEpisodeEngagementSnapshot,
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type {
   ChatMessageResponseDto,
@@ -33,7 +34,6 @@ import type {
   StudioTodayDto,
 } from "@/lib/api/model";
 import { acquireSocket, type SocketLease } from "@/lib/realtime/socket";
-import { getEpisodeEngagementSnapshot } from "@/lib/api/endpoints/episodes/episodes";
 import { useStream } from "@/lib/stream/stream-context";
 import { joinPresenceWithSnapshot } from "@/lib/realtime/presence-recovery";
 import { activePin, measuredBarHeights, SnapshotRecovery } from "@/lib/realtime/snapshot-recovery";
@@ -236,9 +236,10 @@ export default function StudioPage() {
   // Same query key `AttendancePanel` uses, so React Query dedupes the two
   // callers onto a single request rather than polling `/studio/today` twice.
   const todayQuery = useGetStudioToday<StudioTodayDto>({
-    query: { enabled: unlocked, refetchInterval: 15_000 },
+    // Started next to the session check rather than after it; shown only once unlocked.
+    query: { enabled: unlocked || sessionQuery.isPending, refetchInterval: 15_000 },
   });
-  const today = todayQuery.data;
+  const today = unlocked ? todayQuery.data : undefined;
   const pollForm = useForm<PollForm>({
     resolver: zodResolver(pollSchema),
     defaultValues: { question: "", options: "OPM throwbacks\nLo-fi chill", visibility: "PUBLIC" },

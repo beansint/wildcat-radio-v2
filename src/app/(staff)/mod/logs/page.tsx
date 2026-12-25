@@ -24,7 +24,7 @@ import { Filter } from "lucide-react";
 import {
   useModerationControllerGetAudit,
   useModerationControllerGetBroadcastLogs,
-} from "@/lib/api/endpoints/moderation/moderation";
+} from "@/lib/api/client";
 import type { BroadcastActivityPageDto, StaffAuditPageDto } from "@/lib/api/model";
 import { SegTabs } from "@/components/mod/seg-tabs";
 import { Input } from "@/components/ui/input";

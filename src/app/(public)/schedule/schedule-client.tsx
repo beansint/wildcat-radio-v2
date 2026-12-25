@@ -21,12 +21,12 @@
  * 375px viewport never has to horizontally scroll an 860px table again.
  */
 import { useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { CalendarDays } from "lucide-react";
 import {
   useGetTodaySchedule,
   useGetWeeklySchedule,
-} from "@/lib/api/endpoints/schedule/schedule";
+} from "@/lib/api/client";
 import {
   toDaypartGrid,
   buildDayItems,
@@ -39,6 +39,7 @@ import type { Weekday } from "@/lib/mod/types";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { coverClassFor, initialsFor } from "@/lib/content/cover";
 import { stationWeekday } from "@/lib/time/station";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useStationNow } from "@/lib/time/use-station-now";
 import { isShowOnAir } from "@/lib/content/live";
 import { todayMarks, type TodayMark } from "@/lib/schedule/today";
@@ -123,15 +124,19 @@ export function ScheduleClient() {
   // #106: ticks each minute (the old values were frozen at mount), and "On
   // air" needs broadcast evidence for that show — stream LIVE + manifest showId.
   const now = useStationNow();
-  const today = stationWeekday(now);
+  // This page is served from a shared cache, so only the browser knows what day
+  // it is: until hydration no day is marked and the mobile panel waits.
+  const today = useHydrated() ? stationWeekday(now) : null;
   const { status, showId: liveShowId } = useStream();
   const todayQuery = useGetTodaySchedule({ query: { retry: false, refetchInterval: 60_000 } });
   const marks = todayMarks(todayQuery.data?.occurrences ?? []);
   const isOnAir = (cell: ScheduleShowCell, day: Weekday) =>
     day === today && isShowOnAir(status, liveShowId, cell.id);
   const markFor = (cell: ScheduleShowCell, day: Weekday) => (day === today ? marks.get(cell.id) : undefined);
-  const defaultDay: Weekday = PUBLIC_WEEKDAYS.includes(today) ? today : "MON";
-  const [selectedDay, setSelectedDay] = useState<Weekday>(defaultDay);
+  // The day the page opened on, not a moving target: midnight must not switch tabs.
+  const [openedOn] = useState(() => stationWeekday());
+  const [pickedDay, setSelectedDay] = useState<Weekday | null>(null);
+  const selectedDay = pickedDay ?? (PUBLIC_WEEKDAYS.includes(openedOn) ? openedOn : "MON");
 
   const dayItems = grid ? buildDayItems(grid, selectedDay) : [];
 
@@ -242,8 +247,8 @@ export function ScheduleClient() {
                   key={day}
                   type="button"
                   role="tab"
-                  aria-selected={selectedDay === day}
-                  className={`flex-1${selectedDay === day ? " active" : ""}`}
+                  aria-selected={today !== null && selectedDay === day}
+                  className={`flex-1${today !== null && selectedDay === day ? " active" : ""}`}
                   style={{ minHeight: 44 }}
                   onClick={() => setSelectedDay(day)}
                   data-testid={`schedule-day-tab-${day}`}
@@ -255,7 +260,9 @@ export function ScheduleClient() {
             </div>
 
             <div className="wc-stack" role="tabpanel" data-testid="schedule-mobile-panel">
-              {dayItems.length === 0 ? (
+              {today === null ? (
+                <p className="wc-muted">Loading the weekly schedule…</p>
+              ) : dayItems.length === 0 ? (
                 <p className="wc-muted text-sm">No shows scheduled on {DAY_HEADER[selectedDay]}.</p>
               ) : (
                 dayItems.map((item) =>

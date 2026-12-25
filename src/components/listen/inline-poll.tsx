@@ -12,8 +12,6 @@ interface InlinePollProps {
   onVote: (input: { pollId: string; optionId: string }) => Promise<unknown>;
   votePending: boolean;
   voteError: string | null;
-  loading: boolean;
-  error: string | null;
   disabled: boolean;
 }
 
@@ -23,8 +21,6 @@ export function InlinePoll({
   onVote,
   votePending,
   voteError,
-  loading,
-  error,
   disabled,
 }: InlinePollProps) {
   const [localError, setLocalError] = useState<string | null>(null);
@@ -52,9 +48,7 @@ export function InlinePoll({
         <span className="font-bold text-sm">Live poll · booth</span>
       </div>
 
-      {loading ? (
-        <div className="wc-muted text-sm">Loading poll...</div>
-      ) : !poll ? (
+      {!poll ? (
         <div className="wc-muted text-sm">No live poll right now.</div>
       ) : (
         <>
@@ -90,7 +84,7 @@ export function InlinePoll({
         </>
       )}
 
-      <EngagementErrorNotice error={localError ?? voteError ?? error} className="mt-2" />
+      <EngagementErrorNotice error={localError ?? voteError} className="mt-2" />
     </div>
   );
 }

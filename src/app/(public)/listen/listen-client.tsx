@@ -9,7 +9,6 @@ import { useEngagementRoom } from "@/lib/realtime/use-engagement-room";
 import { Stage } from "@/components/listen/stage";
 import { ChatColumn } from "@/components/listen/chat-column";
 import { MobileChatInput } from "@/components/listen/mobile-chat-input";
-import { EngagementSheet } from "@/components/listen/engagement-sheet";
 import { pushToast } from "@/components/listen/toast";
 import type { SheetTab } from "@/components/listen/engagement-tiles";
 import { MySubmissions } from "@/components/listen/my-submissions";
@@ -22,6 +21,9 @@ import {
   consumeStationHandoff,
   readStationHandoff,
 } from "@/lib/station-handoff";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+const EngagementSheet = lazyWhenIdle(() => import("@/components/listen/engagement-sheet").then((m) => m.EngagementSheet));
 
 export function ListenClient() {
   const router = useRouter();
@@ -151,8 +153,6 @@ export function ListenClient() {
           onVote={engagement.vote}
           votePending={engagement.votePending}
           voteError={engagement.voteError}
-          pollsLoading={engagement.pollsLoading}
-          pollsError={engagement.pollsError}
           isLive={isLive}
           chatRestriction={restrictions.chat}
           voteRestriction={restrictions.voting}

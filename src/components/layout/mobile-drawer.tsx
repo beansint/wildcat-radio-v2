@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import {

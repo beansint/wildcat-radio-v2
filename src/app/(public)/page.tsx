@@ -1,15 +1,32 @@
 import Image from "next/image";
+import {
+  getAnnouncementsPublicControllerListQueryKey,
+  getChartsPublicControllerGetCurrentQueryKey,
+  getGetTodayScheduleQueryKey,
+  getGetWeeklyScheduleQueryKey,
+  getListSettingsQueryKey,
+  getListShowsPublicQueryKey,
+} from "@/lib/api/client";
+import { requestTime, Seeded } from "@/lib/server-seed";
 import { BrandPattern } from "@/components/brand/brand-pattern";
-import { LiveStatusCard } from "@/components/stream/live-status-card";
-import { FeaturedAnnouncement } from "@/components/landing/featured-announcement";
-import { HeroTagline } from "@/components/landing/hero-tagline";
-import { NowNext } from "@/components/landing/now-next";
-import { MostRequested } from "@/components/landing/most-requested";
-import { ShowsGrid } from "@/components/landing/shows-grid";
+import { HeroTagline, LiveStatusCard, LandingSections } from "@/components/layout/public-pages";
 
-export default function LandingPage() {
+// Per request, never from a shared cache: a withdrawn announcement must disappear
+// at once. The other sections reuse an earlier answer (refreshed after a minute) until the browser reloads them.
+export default async function LandingPage() {
+  const now = await requestTime();
   return (
-    <>
+    <Seeded
+      now={now}
+      queries={[
+        { queryKey: getAnnouncementsPublicControllerListQueryKey({ pageSize: 20 }), revalidate: false },
+        { queryKey: getGetTodayScheduleQueryKey(), revalidate: false },
+        { queryKey: getGetWeeklyScheduleQueryKey(), revalidate: 60 },
+        { queryKey: getListSettingsQueryKey(), revalidate: 60 },
+        { queryKey: getChartsPublicControllerGetCurrentQueryKey(), revalidate: 60 },
+        { queryKey: getListShowsPublicQueryKey(), revalidate: 60 },
+      ]}
+    >
       <main className="pb-28">
         {/* ====== HERO ====== */}
         <section className="wc-grad-maroon text-white relative overflow-hidden">
@@ -40,19 +57,9 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ====== FEATURED ANNOUNCEMENT ====== */}
-        <FeaturedAnnouncement />
-
-        {/* ====== NOW & NEXT ====== */}
-        <NowNext />
-
-        {/* ====== MOST REQUESTED ====== */}
-        <MostRequested />
-
-        {/* ====== SHOWS GRID ====== */}
-        <ShowsGrid />
+        {/* Featured announcement, now & next, most requested, shows */}
+        <LandingSections />
       </main>
-
-    </>
+    </Seeded>
   );
 }

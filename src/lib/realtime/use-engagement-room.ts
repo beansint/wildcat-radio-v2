@@ -3,12 +3,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  listPolls,
   react,
   submitQueueItem,
   votePoll,
-  useListPolls,
-} from "@/lib/api/endpoints/engagement/engagement";
+} from "@/lib/api/client";
 import { requestEngagementSnapshot } from "./snapshot-requests";
 import { controlsQueryKey } from "@/lib/engagement/use-episode-controls";
 import { getApiErrorMessage } from "@/lib/api/error-message";
@@ -112,14 +110,6 @@ export function useEngagementRoom(
     recoveryRef.current.mark(event);
   }, []);
 
-  const pollsQuery = useListPolls(episodeId ?? "", {
-    query: {
-      // Anonymous listeners get the public snapshot. The list endpoint is
-      // intentionally session-protected because voting is authenticated.
-      enabled: Boolean(episodeId) && Boolean(authSessionKey),
-      refetchOnWindowFocus: false,
-    },
-  });
   const refetchSnapshot = useCallback(async () => {
     if (!episodeId) return;
     const recovery = recoveryRef.current;
@@ -220,9 +210,6 @@ export function useEngagementRoom(
         ...current,
         livePolls: mergePoll(current.livePolls, event),
       }));
-      queryClient.setQueryData(["/api/episodes/" + episodeId + "/polls"], (current: unknown) => {
-        return Array.isArray(current) ? mergePoll(current as PollResponseDto[], event) : [event];
-      });
     }
 
     function onHypeTick(event: HypeState) {
@@ -382,38 +369,29 @@ export function useEngagementRoom(
   });
 
   const submitQueue = useCallback(
-    (payload: SubmitQueueItemDto) => {
-      if (!episodeId) return Promise.reject(new Error("No live episode right now."));
-      return submitQueueMutation
-        .mutateAsync({ targetEpisodeId: episodeId, payload })
-        .then(({ result }) => {
-          if (activeScope.current !== actionScope) throw new Error("This episode or account changed. Please try again.");
-          return result;
-        });
+    async (payload: SubmitQueueItemDto) => {
+      if (!episodeId) throw new Error("No live episode right now.");
+      const { result } = await submitQueueMutation.mutateAsync({ targetEpisodeId: episodeId, payload });
+      if (activeScope.current !== actionScope) throw new Error("This episode or account changed. Please try again.");
+      return result;
     },
     [episodeId, submitQueueMutation, actionScope],
   );
   const vote = useCallback(
-    ({ pollId, optionId }: { pollId: string; optionId: string }) => {
-      if (!episodeId) return Promise.reject(new Error("No live episode right now."));
-      return voteMutation
-        .mutateAsync({ targetEpisodeId: episodeId, pollId, optionId })
-        .then(({ result }) => {
-          if (activeScope.current !== actionScope) throw new Error("This episode or account changed. Please try again.");
-          return result;
-        });
+    async ({ pollId, optionId }: { pollId: string; optionId: string }) => {
+      if (!episodeId) throw new Error("No live episode right now.");
+      const { result } = await voteMutation.mutateAsync({ targetEpisodeId: episodeId, pollId, optionId });
+      if (activeScope.current !== actionScope) throw new Error("This episode or account changed. Please try again.");
+      return result;
     },
     [episodeId, voteMutation, actionScope],
   );
   const sendReaction = useCallback(
-    (emoji: CreateReactionDtoEmoji) => {
-      if (!episodeId) return Promise.reject(new Error("No live episode right now."));
-      return reactionMutation
-        .mutateAsync({ targetEpisodeId: episodeId, emoji })
-        .then(({ result }) => {
-          if (activeScope.current !== actionScope) throw new Error("This episode or account changed. Please try again.");
-          return result;
-        });
+    async (emoji: CreateReactionDtoEmoji) => {
+      if (!episodeId) throw new Error("No live episode right now.");
+      const { result } = await reactionMutation.mutateAsync({ targetEpisodeId: episodeId, emoji });
+      if (activeScope.current !== actionScope) throw new Error("This episode or account changed. Please try again.");
+      return result;
     },
     [episodeId, reactionMutation, actionScope],
   );
@@ -453,75 +431,34 @@ export function useEngagementRoom(
     [episodeId, actionScope],
   );
 
-  return useMemo(
-    () => ({
-      messages,
-      polls,
-      selectedOptions,
-      receipts,
-      upNext,
-      pinnedTopic,
-      hype,
-      pollsLoading: pollsQuery.isLoading,
-      pollsError: pollsQuery.error ? getApiErrorMessage(pollsQuery.error) : null,
-      submitQueue,
-      submitQueuePending:
-        submitQueueMutation.context === actionScope && submitQueueMutation.variables?.targetEpisodeId === episodeId && submitQueueMutation.isPending,
-      submitQueueError: submitQueueMutation.context === actionScope && submitQueueMutation.variables?.targetEpisodeId === episodeId && submitQueueMutation.error
-        ? getApiErrorMessage(submitQueueMutation.error)
+  return {
+    messages,
+    polls,
+    selectedOptions,
+    receipts,
+    upNext,
+    pinnedTopic,
+    hype,
+    submitQueue,
+    submitQueuePending:
+      submitQueueMutation.context === actionScope && submitQueueMutation.variables?.targetEpisodeId === episodeId && submitQueueMutation.isPending,
+    submitQueueError: submitQueueMutation.context === actionScope && submitQueueMutation.variables?.targetEpisodeId === episodeId && submitQueueMutation.error
+      ? getApiErrorMessage(submitQueueMutation.error)
+      : null,
+    vote,
+    votePending:
+      voteMutation.context === actionScope && voteMutation.variables?.targetEpisodeId === episodeId && voteMutation.isPending,
+    voteError:
+      voteMutation.context === actionScope && voteMutation.variables?.targetEpisodeId === episodeId && voteMutation.error
+        ? getApiErrorMessage(voteMutation.error)
         : null,
-      vote,
-      votePending:
-        voteMutation.context === actionScope && voteMutation.variables?.targetEpisodeId === episodeId && voteMutation.isPending,
-      voteError:
-        voteMutation.context === actionScope && voteMutation.variables?.targetEpisodeId === episodeId && voteMutation.error
-          ? getApiErrorMessage(voteMutation.error)
-          : null,
-      react: sendReaction,
-      reacting:
-        reactionMutation.context === actionScope && reactionMutation.variables?.targetEpisodeId === episodeId && reactionMutation.isPending,
-      reactionError:
-        reactionMutation.context === actionScope && reactionMutation.variables?.targetEpisodeId === episodeId && reactionMutation.error
-          ? getApiErrorMessage(reactionMutation.error)
-          : null,
-      sendChat,
-      refreshPolls: () => {
-        if (!episodeId) return Promise.resolve([]);
-        return listPolls(episodeId).then((fresh) => {
-          void refetchSnapshot();
-          return fresh;
-        });
-      },
-    }),
-    [
-      episodeId,
-      actionScope,
-      hype,
-      messages,
-      pinnedTopic,
-      polls,
-      pollsQuery.error,
-      pollsQuery.isLoading,
-      reactionMutation.context,
-      reactionMutation.error,
-      reactionMutation.isPending,
-      reactionMutation.variables?.targetEpisodeId,
-      receipts,
-      selectedOptions,
-      sendReaction,
-      sendChat,
-      submitQueue,
-      submitQueueMutation.context,
-      submitQueueMutation.error,
-      submitQueueMutation.isPending,
-      submitQueueMutation.variables?.targetEpisodeId,
-      upNext,
-      voteMutation.context,
-      voteMutation.error,
-      voteMutation.isPending,
-      voteMutation.variables?.targetEpisodeId,
-      vote,
-      refetchSnapshot,
-    ],
-  );
+    react: sendReaction,
+    reacting:
+      reactionMutation.context === actionScope && reactionMutation.variables?.targetEpisodeId === episodeId && reactionMutation.isPending,
+    reactionError:
+      reactionMutation.context === actionScope && reactionMutation.variables?.targetEpisodeId === episodeId && reactionMutation.error
+        ? getApiErrorMessage(reactionMutation.error)
+        : null,
+    sendChat,
+  };
 }

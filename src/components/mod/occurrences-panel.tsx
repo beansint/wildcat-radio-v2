@@ -14,16 +14,18 @@ import {
   resumeShowOccurrence,
   upsertShowOccurrence,
   useListShowOccurrences,
-} from "@/lib/api/endpoints/shows/shows";
-import { getGetTodayScheduleQueryKey } from "@/lib/api/endpoints/schedule/schedule";
+  getGetTodayScheduleQueryKey,
+} from "@/lib/api/client";
 import type { ShowOccurrenceAdminDto } from "@/lib/api/model";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { stationDate, stationHhmm } from "@/lib/time/station";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ReasonDialog } from "@/components/mod/reason-dialog";
-import { OccurrenceDelayDialog } from "@/components/mod/occurrence-delay-dialog";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+const ReasonDialog = lazyWhenIdle(() => import("@/components/mod/reason-dialog").then((m) => m.ReasonDialog));
+const OccurrenceDelayDialog = lazyWhenIdle(() => import("@/components/mod/occurrence-delay-dialog").then((m) => m.OccurrenceDelayDialog));
 
 const STATUS_PILL: Record<string, { label: string; pillClass: string }> = {
   SCHEDULED: { label: "Scheduled", pillClass: "wc-pill-ok" },

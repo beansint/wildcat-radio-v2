@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useGetStreamManifest, getGetStreamManifestQueryKey, getStreamManifest } from "@/lib/api/endpoints/stream/stream";
+import { useGetStreamManifest, getGetStreamManifestQueryKey, getStreamManifest } from "@/lib/api/client";
 import type { GetStreamManifest200 } from "@/lib/api/model";
 import { acquireSocket, type SocketLease } from "@/lib/realtime/socket";
 import type { Socket } from "socket.io-client";

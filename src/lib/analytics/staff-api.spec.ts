@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getAnalyticsEpisode, getAnalyticsEpisodes } from "@/lib/api/endpoints/analytics/analytics";
+import { getAnalyticsEpisode, getAnalyticsEpisodes } from "@/lib/api/client";
 import { getStaffAnalyticsEpisode, listAnalyticsEpisodes } from "./staff-api";
-vi.mock("@/lib/api/endpoints/analytics/analytics", () => ({
+vi.mock("@/lib/api/client", () => ({
   getAnalyticsEpisodes: vi.fn(),
   getAnalyticsEpisode: vi.fn(),
 }));

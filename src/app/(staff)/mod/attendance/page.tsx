@@ -23,8 +23,8 @@ import {
   getAttendanceControllerListQueryKey,
   revokeAttendanceOvertime,
   useAttendanceControllerList,
-} from "@/lib/api/endpoints/attendance/attendance";
-import { useListShowsAdmin } from "@/lib/api/endpoints/shows/shows";
+  useListShowsAdmin,
+} from "@/lib/api/client";
 import type { AttendanceRowDto, ShowDto } from "@/lib/api/model";
 import { AttendanceRowDtoStatus } from "@/lib/api/model";
 import { DataTable, type DataTableColumn } from "@/components/mod/data-table";
@@ -40,9 +40,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AttendanceEditDialog } from "@/components/mod/attendance-edit-dialog";
-import { ReasonDialog } from "@/components/mod/reason-dialog";
 import { stationDate, stationHhmm } from "@/lib/time/station";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+const AttendanceEditDialog = lazyWhenIdle(() => import("@/components/mod/attendance-edit-dialog").then((m) => m.AttendanceEditDialog));
+const ReasonDialog = lazyWhenIdle(() => import("@/components/mod/reason-dialog").then((m) => m.ReasonDialog));
 
 const ALL_SHOWS = "all";
 const PAGE_SIZE = 20;

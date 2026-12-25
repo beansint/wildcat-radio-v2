@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod/v4';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { usersControllerUpdateMe, useUsersControllerGetMeStanding } from '@/lib/api/endpoints/users/users';
+import { usersControllerUpdateMe, useUsersControllerGetMeStanding } from '@/lib/api/client';
 import { moderationStanding } from '@/lib/auth/account-flows';
 import { authClient } from '@/lib/auth/client';
 import { Button } from '@/components/ui/button';

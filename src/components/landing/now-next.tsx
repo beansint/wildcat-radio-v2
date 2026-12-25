@@ -8,8 +8,8 @@
  * a scheduled slot with no matching broadcast shows as "Scheduled now".
  * Today's delays/cancellations are overlaid, and the clock ticks each minute.
  */
-import Link from "next/link";
-import { useGetTodaySchedule, useGetWeeklySchedule } from "@/lib/api/endpoints/schedule/schedule";
+import { IntentLink as Link } from "@/components/intent-link";
+import { useGetTodaySchedule, useGetWeeklySchedule } from "@/lib/api/client";
 import { daypartLabel, type ScheduleDto, type ScheduleShowCell } from "@/lib/schedule/grid";
 import { pickNowNext } from "@/lib/schedule/now-next";
 import { overlayToday } from "@/lib/schedule/today";

@@ -15,7 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
-import { usersControllerForceRename } from "@/lib/api/endpoints/users/users";
+import { usersControllerForceRename } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { UserSummaryDto } from "@/lib/api/model";
 import {

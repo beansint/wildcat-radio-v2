@@ -8,17 +8,18 @@
  */
 import { useEffect, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { Button } from "@/components/ui/button";
 import { TablePagination } from "@/components/mod/table-pagination";
 import Image from "next/image";
 import { Megaphone, Pin } from "lucide-react";
-import { useAnnouncementsPublicControllerList } from "@/lib/api/endpoints/announcements-public/announcements-public";
+import { useAnnouncementsPublicControllerList } from "@/lib/api/client";
 import type { AnnouncementPublicDto } from "@/lib/api/model";
 import { restItems, selectHero } from "@/lib/announcements/list-view";
 import { announcementPath } from "@/lib/announcements/public-url";
 import { classifyQueryError, filterAllowedPhotoUrls, formatPublishedAt, toParagraphs } from "@/lib/content/format";
 import { coverClassFor, initialsFor } from "@/lib/content/cover";
+import { useServerNow } from "@/lib/query-seed";
 import { PublicEmpty, PublicGenericError, PublicRateLimited } from "@/components/public/public-states";
 
 function CoverTile({ announcement, className }: { announcement: AnnouncementPublicDto; className: string }) {
@@ -49,6 +50,7 @@ function CoverTile({ announcement, className }: { announcement: AnnouncementPubl
 const PAGE_SIZE = 100;
 
 export function AnnouncementsClient() {
+  const serverNow = useServerNow();
   const [page, setPage] = useState(1);
   const query = useAnnouncementsPublicControllerList(
     { page, pageSize: PAGE_SIZE },
@@ -123,7 +125,7 @@ export function AnnouncementsClient() {
                 <p className="wc-card-pad wc-muted">No other announcements right now.</p>
               ) : (
                 rest.map((item) => {
-                  const publishedLabel = formatPublishedAt(item.publishedAt);
+                  const publishedLabel = formatPublishedAt(item.publishedAt, serverNow);
                   return (
                     <Link
                       key={item.id}

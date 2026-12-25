@@ -19,7 +19,7 @@
  * describing a product we did not build.
  */
 import { useRef, useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
 import {
@@ -28,7 +28,7 @@ import {
   grantConsent,
   withdrawConsent,
   eraseMyData,
-} from "@/lib/api/endpoints/compliance/compliance";
+} from "@/lib/api/client";
 import type { ConsentRecordDto } from "@/lib/api/model";
 import { API_BASE_URL } from "@/lib/api/fetcher";
 import { getApiErrorMessage } from "@/lib/api/error-message";

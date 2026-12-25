@@ -66,7 +66,7 @@ Use Node.js 22+ and pnpm. The frontend can run by itself for visual work, but au
 | `pnpm test` | Run lint, type-checking, and unit tests. |
 | `pnpm api:refresh` | Copy the backend OpenAPI document and regenerate the typed client. |
 
-When the backend contract changes, first run `pnpm openapi:export` in the backend repository, then run `pnpm api:refresh` here. Do not hand-edit files under `src/lib/api/endpoints` or `src/lib/api/model`.
+When the backend contract changes, first run `pnpm openapi:export` in the backend repository, then run `pnpm api:refresh` here. `scripts/generate-api.mjs` writes `src/lib/api/client.ts` (request functions, query keys, GET hooks) and `src/lib/api/model.ts` (types); do not hand-edit either. Their shared runtime is `src/lib/api/operations.ts`.
 
 For an end-to-end run, migrate and seed a disposable local PostgreSQL database, start the API against that database with `NODE_ENV=test`, and serve a production frontend build. Export the same explicit environment in every terminal (including spawned fixture scripts):
 

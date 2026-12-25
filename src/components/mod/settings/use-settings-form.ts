@@ -20,7 +20,7 @@ import {
   useListSettingsAdmin,
   getListSettingsAdminQueryKey,
   updateSetting,
-} from "@/lib/api/endpoints/settings/settings";
+} from "@/lib/api/client";
 import type { SettingDto } from "@/lib/api/model";
 import {
   REGISTRY,

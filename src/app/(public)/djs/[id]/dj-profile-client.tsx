@@ -11,12 +11,13 @@
  * rather than a second fetch pattern.
  */
 import { useParams } from "next/navigation";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import Image from "next/image";
 import { ChevronLeft, CalendarDays } from "lucide-react";
-import { useGetDjPublic, useListDjsPublic } from "@/lib/api/endpoints/djs-public/djs-public";
+import { useGetDjPublic, useListDjsPublic } from "@/lib/api/client";
 import { classifyQueryError, filterAllowedPhotoUrls } from "@/lib/content/format";
 import { initialsFor, monoClassFor } from "@/lib/content/cover";
+import { stationDate } from "@/lib/time/station";
 import { PublicEmpty, PublicGenericError, PublicNotFound, PublicRateLimited } from "@/components/public/public-states";
 
 export function DjProfileClient() {
@@ -55,7 +56,7 @@ export function DjProfileClient() {
 
   const dj = query.data!;
   const photos = filterAllowedPhotoUrls(dj.photoUrl ? [dj.photoUrl] : []);
-  const sinceYear = dj.since ? new Date(dj.since).getFullYear() : null;
+  const sinceYear = dj.since ? stationDate(dj.since).slice(0, 4) : null;
 
   return (
     // `wc-container` and `max-w-*` must NOT share an element: both set

@@ -11,7 +11,7 @@
  *
  * No design basis; follows the public-page conventions.
  */
-import { useGetMusicAttribution } from "@/lib/api/endpoints/music-sources/music-sources";
+import { useGetMusicAttribution } from "@/lib/api/client";
 import type { MusicAttributionDto } from "@/lib/api/model";
 import { PublicEmpty, PublicGenericError } from "@/components/public/public-states";
 

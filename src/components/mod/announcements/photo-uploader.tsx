@@ -118,6 +118,7 @@ export function PhotoUploader({ photos, handlers, disabled, onBusyChange, onErro
         }
       }
     } finally {
+      if (count > used) await handlers.refresh();
       onBusyChange(false);
     }
   }

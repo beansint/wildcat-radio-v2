@@ -11,7 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
-import { attendanceControllerCorrect } from "@/lib/api/endpoints/attendance/attendance";
+import { attendanceControllerCorrect } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { AttendanceRowDto } from "@/lib/api/model";
 import { stationHhmm, stationLocalToUtcISO } from "@/lib/time/station";

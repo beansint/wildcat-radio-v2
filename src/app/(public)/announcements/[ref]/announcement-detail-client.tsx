@@ -17,13 +17,14 @@
  */
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import Image from "next/image";
 import { ChevronLeft, Pin } from "lucide-react";
-import { useAnnouncementsPublicControllerGetOne } from "@/lib/api/endpoints/announcements-public/announcements-public";
+import { useAnnouncementsPublicControllerGetOne } from "@/lib/api/client";
 import { classifyQueryError, filterAllowedPhotoUrls, formatPublishedAt, toParagraphs } from "@/lib/content/format";
 import { coverClassFor, initialsFor } from "@/lib/content/cover";
 import { PublicGenericError, PublicNotFound, PublicRateLimited } from "@/components/public/public-states";
+import { useServerNow } from "@/lib/query-seed";
 import { announcementPath, isCanonicalRef } from "@/lib/announcements/public-url";
 
 function AnnouncementPhoto({ src, position, title }: { src: string; position: number; title: string }) {
@@ -56,6 +57,7 @@ function AnnouncementPhoto({ src, position, title }: { src: string; position: nu
 export function AnnouncementDetailClient() {
   const { ref } = useParams<{ ref: string }>();
   const router = useRouter();
+  const serverNow = useServerNow();
   const query = useAnnouncementsPublicControllerGetOne(ref, { query: { retry: false } });
 
   // Self-heal the address once the canonical slug is known. `replace`, not
@@ -98,7 +100,7 @@ export function AnnouncementDetailClient() {
   const announcement = query.data!;
   const paragraphs = toParagraphs(announcement.content);
   const photos = filterAllowedPhotoUrls(announcement.photos);
-  const publishedLabel = formatPublishedAt(announcement.publishedAt);
+  const publishedLabel = formatPublishedAt(announcement.publishedAt, serverNow);
 
   // `wc-container` and `max-w-3xl` must NOT share an element: both set
   // max-width at equal specificity, and `.wc-container` (defined later in

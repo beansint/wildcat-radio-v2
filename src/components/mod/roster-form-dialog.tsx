@@ -14,7 +14,7 @@ import { useMutation } from "@tanstack/react-query";
 import {
   rosterControllerCreate,
   rosterControllerUpdate,
-} from "@/lib/api/endpoints/roster/roster";
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { RosterEntryDto } from "@/lib/api/model";
 import {

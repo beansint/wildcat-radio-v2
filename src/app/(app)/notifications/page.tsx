@@ -7,7 +7,7 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSession } from '@/lib/auth/client';
 import { getApiErrorMessage } from '@/lib/api/error-message';
-import { useListMyNotifications, markMyNotificationRead } from '@/lib/api/endpoints/notifications/notifications';
+import { useListMyNotifications, markMyNotificationRead } from '@/lib/api/client';
 import { paginationRange } from '@/lib/pagination/range';
 
 export default function NotificationsPage() {

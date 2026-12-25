@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { announcementsPublicControllerGetOne } from "@/lib/api/endpoints/announcements-public/announcements-public";
+import { getAnnouncementsPublicControllerGetOneQueryKey } from "@/lib/api/client";
 import { toParagraphs } from "@/lib/content/format";
-import { AnnouncementDetailClient } from "./announcement-detail-client";
+import { AnnouncementDetailClient } from "@/components/layout/public-pages";
+import type { AnnouncementPublicDto } from "@/lib/api/model";
+import { readPublic, requestTime, Seeded } from "@/lib/server-seed";
 import { openGraphFor } from "@/lib/content/og";
 
 type Props = {
@@ -16,25 +18,33 @@ const FALLBACK_METADATA: Metadata = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { ref } = await params;
 
-  try {
-    const announcement = await announcementsPublicControllerGetOne(ref);
-    const description = toParagraphs(announcement.content)[0] ?? "Read the full announcement on Wildcat Radio.";
-    return {
-      title: announcement.title,
+  const announcement = await readPublic<AnnouncementPublicDto>(getAnnouncementsPublicControllerGetOneQueryKey(ref), false);
+  // A DRAFT/PENDING_REVIEW/REJECTED/ARCHIVED/unknown ref all 404
+  // identically at the API — fall back, with no title leak either way.
+  // Any other failure keeps the site's title: the browser may still load it.
+  if (!announcement) return announcement === null ? FALLBACK_METADATA : {};
+  const description = toParagraphs(announcement.content)[0] ?? "Read the full announcement on Wildcat Radio.";
+  return {
+    title: announcement.title,
+    description,
+    openGraph: openGraphFor({
+      title: `${announcement.title} · Wildcat Radio`,
       description,
-      openGraph: openGraphFor({
-        title: `${announcement.title} · Wildcat Radio`,
-        description,
-      }),
-    };
-  } catch {
-    // A DRAFT/PENDING_REVIEW/REJECTED/ARCHIVED/unknown ref all 404
-    // identically at the API — fall back rather than throwing out of
-    // generateMetadata, and with no title leak either way.
-    return FALLBACK_METADATA;
-  }
+    }),
+  };
 }
 
-export default function AnnouncementDetailPage() {
-  return <AnnouncementDetailClient />;
+export default async function AnnouncementDetailPage({ params }: Props) {
+  const now = await requestTime();
+  const { ref } = await params;
+  return (
+    <Seeded
+      now={now}
+      queries={[
+        { queryKey: getAnnouncementsPublicControllerGetOneQueryKey(ref), revalidate: false },
+      ]}
+    >
+      <AnnouncementDetailClient />
+    </Seeded>
+  );
 }

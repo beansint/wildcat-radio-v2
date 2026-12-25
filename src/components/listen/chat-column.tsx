@@ -32,7 +32,6 @@ interface ChatColumnProps {
   votePending: boolean;
   voteError: string | null;
   pollsLoading: boolean;
-  pollsError: string | null;
   isLive: boolean;
   chatRestriction?: string | null;
   voteRestriction?: string | null;
@@ -50,7 +49,6 @@ export const ChatColumn = memo(function ChatColumn({
   votePending,
   voteError,
   pollsLoading,
-  pollsError,
   isLive,
   chatRestriction,
   voteRestriction,
@@ -139,7 +137,6 @@ export const ChatColumn = memo(function ChatColumn({
             votePending={votePending}
             voteError={voteError}
             loading={pollsLoading}
-            error={pollsError}
             disabled={gate !== "ok" || !!voteRestriction}
           />
         )}

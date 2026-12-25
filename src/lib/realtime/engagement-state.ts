@@ -66,6 +66,8 @@ export interface EngagementState {
   upNext: UpNextItem[];
   pinnedTopic: PinnedTopic | null;
   hype: HypeState;
+  /** Set by the first snapshot: until then an empty list only means "not known yet". */
+  loaded?: boolean;
 }
 
 export function emptyEngagementState(episodeId: string | null): EngagementState {
@@ -171,6 +173,7 @@ export function mergeEngagementSnapshot(
 
   return {
     ...current,
+    loaded: true,
     messages: mergeById(
       snapshot.recentChat.map(snapshotChatToLiveMessage),
       current.messages,

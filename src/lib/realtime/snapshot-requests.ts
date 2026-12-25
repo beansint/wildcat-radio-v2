@@ -1,4 +1,4 @@
-import { getEpisodeEngagementSnapshot } from "@/lib/api/endpoints/episodes/episodes";
+import { getEpisodeEngagementSnapshot } from "@/lib/api/client";
 
 interface RequestJob<T> {
   promise: Promise<T>;

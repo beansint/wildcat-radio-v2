@@ -12,9 +12,9 @@
  * "active" when `expiresAt` is still in the future — that count drives the
  * "N of 3 strikes" stat and gates whether the appeal card shows a real form.
  */
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { ChevronLeft } from "lucide-react";
-import { useUsersControllerGetMeStanding } from "@/lib/api/endpoints/users/users";
+import { useUsersControllerGetMeStanding } from "@/lib/api/client";
 import { StatusSummaryCard } from "@/components/standing/status-summary-card";
 import { StrikeHistoryCard } from "@/components/standing/strike-history-card";
 import { AppealCard } from "@/components/standing/appeal-card";

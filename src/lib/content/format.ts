@@ -28,17 +28,20 @@ function relativeLabel(diffMs: number): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-/** `publishedAt` is contractually nullable; never crashes, never "Invalid Date". */
-export function formatPublishedAt(iso: string | null): string | null {
+/**
+ * `publishedAt` is contractually nullable; never crashes, never "Invalid Date".
+ * Pass `useServerNow()` so the hydration render repeats what the server wrote.
+ */
+export function formatPublishedAt(iso: string | null, serverNow?: number): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
 
-  const diff = Date.now() - d.getTime();
+  const diff = (serverNow ?? Date.now()) - d.getTime();
   if (diff >= 0 && diff < RELATIVE_WINDOW_MS) {
     return relativeLabel(diff);
   }
-  return formatDate(iso);
+  return formatDate(iso, serverNow !== undefined);
 }
 
 /**

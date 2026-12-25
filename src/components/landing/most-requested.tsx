@@ -6,8 +6,8 @@
  * for ranking. `ChartEntryDto` is `{title, count}` only — no artist — so
  * the prototype's artist subline is dropped (see feature report).
  */
-import Link from "next/link";
-import { useChartsPublicControllerGetCurrent } from "@/lib/api/endpoints/charts-public/charts-public";
+import { IntentLink as Link } from "@/components/intent-link";
+import { useChartsPublicControllerGetCurrent } from "@/lib/api/client";
 import { chartView } from "@/lib/charts/view";
 
 export function MostRequested() {

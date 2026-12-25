@@ -25,7 +25,8 @@ import {
   setPinnedTopic,
   getGetStudioTodayQueryKey,
   useGetStudioToday,
-} from "@/lib/api/endpoints/studio/studio";
+  getEpisodeEngagementSnapshot,
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type {
   ChatMessageResponseDto,
@@ -33,7 +34,6 @@ import type {
   StudioTodayDto,
 } from "@/lib/api/model";
 import { acquireSocket, type SocketLease } from "@/lib/realtime/socket";
-import { getEpisodeEngagementSnapshot } from "@/lib/api/endpoints/episodes/episodes";
 import { useStream } from "@/lib/stream/stream-context";
 import { joinPresenceWithSnapshot } from "@/lib/realtime/presence-recovery";
 import { activePin, measuredBarHeights, SnapshotRecovery } from "@/lib/realtime/snapshot-recovery";

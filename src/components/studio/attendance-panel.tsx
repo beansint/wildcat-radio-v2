@@ -51,7 +51,7 @@ import {
   timeInStudio,
   timeOutStudio,
   useGetStudioToday,
-} from "@/lib/api/endpoints/studio/studio";
+} from "@/lib/api/client";
 import { occurrencePill } from "@/lib/studio/occurrence-status";
 import { pickActiveSlot } from "@/lib/studio/active-slot";
 import { useNow } from "@/lib/time/use-now";

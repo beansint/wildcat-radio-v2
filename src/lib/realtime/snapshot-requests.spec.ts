@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SnapshotRequests, requestEngagementSnapshot } from "./snapshot-requests";
-import { getEpisodeEngagementSnapshot } from "@/lib/api/endpoints/episodes/episodes";
+import { getEpisodeEngagementSnapshot } from "@/lib/api/client";
 
-vi.mock("@/lib/api/endpoints/episodes/episodes", () => ({ getEpisodeEngagementSnapshot: vi.fn() }));
+vi.mock("@/lib/api/client", () => ({ getEpisodeEngagementSnapshot: vi.fn() }));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

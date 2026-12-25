@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { useRouter } from "next/navigation";
 import { Bell, LayoutDashboard, LogOut, Shield, ShieldCheck, User } from "lucide-react";
 import { signOut, type SessionUser } from "@/lib/auth/client";

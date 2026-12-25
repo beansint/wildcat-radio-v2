@@ -12,7 +12,7 @@
  * Review is wired for /admin/staff (BEA-184).
  */
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { useEffect, useState } from "react";
 import {
   Inbox,
@@ -48,12 +48,6 @@ export type StaffNavSlug =
 interface StaffSidebarProps {
   /** Which nav link is the current page. */
   active: StaffNavSlug;
-  /**
-   * Live pending-item count for the Queue nav badge (`wc-chip`). Undefined
-   * or 0 renders no badge — the /mod/queue page supplies the real count via
-   * `useModerationControllerGetQueue`; other pages just omit this prop.
-   */
-  queueCount?: number;
   /** Current authenticated role, used to hide custodian-only destinations. */
   role?: string | null;
 }
@@ -163,7 +157,7 @@ export function StaffThemeToggle() {
   );
 }
 
-export function StaffSidebar({ active, queueCount, role }: StaffSidebarProps) {
+export function StaffSidebar({ active, role }: StaffSidebarProps) {
   const isCustodian = role === "CUSTODIAN";
   return (
     <aside id="staffNav" className="wc-sidebar" aria-label="Staff navigation">
@@ -193,11 +187,6 @@ export function StaffSidebar({ active, queueCount, role }: StaffSidebarProps) {
       >
         <Inbox className="w-4 h-4" aria-hidden="true" />
         Queue
-        {!!queueCount && (
-          <span className="wc-chip ml-auto tnum" data-testid="mod-nav-queue-count">
-            {queueCount}
-          </span>
-        )}
       </Link>
       <Link
         href="/mod/users"

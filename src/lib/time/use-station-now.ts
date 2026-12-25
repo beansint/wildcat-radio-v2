@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useServerNow } from "@/lib/query-seed";
 
 /** ms until the next wall-clock minute boundary (+50ms so we land past it). */
 export function msUntilNextMinute(now: number): number {
@@ -11,7 +12,8 @@ export function msUntilNextMinute(now: number): number {
  * The current instant, re-rendered at every minute boundary (#106 / FE#84).
  * Clock-dependent labels (today chip, now/next, "scheduled now") advance on
  * their own instead of freezing at mount. A self-rescheduling timeout rather
- * than a 60s interval, so it stays aligned to :00 and never drifts.
+ * than a 60s interval, so it stays aligned to :00 and never drifts. While
+ * hydrating it repeats the server's instant, so both render the same text.
  */
 export function useStationNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -26,5 +28,6 @@ export function useStationNow(): Date {
     schedule();
     return () => clearTimeout(timer);
   }, []);
-  return now;
+  const serverNow = useServerNow();
+  return serverNow === undefined ? now : new Date(serverNow);
 }

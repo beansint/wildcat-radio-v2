@@ -5,7 +5,7 @@ import { SITE_URL } from "@/lib/content/site-url";
  * Static-only for now, by deliberate choice.
  *
  * `/shows/[slug]` and `/djs/[id]` entries could be enumerated by fetching
- * `listShowsPublic()` / `listDjsPublic()` (src/lib/api/endpoints/*-public)
+ * `listShowsPublic()` / `listDjsPublic()` (src/lib/api/client.ts)
  * at build time (`sitemap.ts` supports async). That was considered and
  * rejected for now: `next build` runs at deploy time against whatever the
  * API's reachability happens to be at that moment, and there is no retry or

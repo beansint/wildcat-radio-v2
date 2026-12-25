@@ -22,7 +22,7 @@
  */
 import { useState } from "react";
 import { Scale, RotateCcw } from "lucide-react";
-import { useAdminControllerGetEscalations } from "@/lib/api/endpoints/admin/admin";
+import { useAdminControllerGetEscalations } from "@/lib/api/client";
 import { AppealDtoStatus, ReinstatementRequestDtoStatus } from "@/lib/api/model";
 import type { AppealDto, ReinstatementRequestDto, EscalationsDto } from "@/lib/api/model";
 import { SegTabs } from "@/components/mod/seg-tabs";

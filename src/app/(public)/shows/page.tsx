@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { ShowsClient } from "./shows-client";
+import { getListShowsPublicQueryKey } from "@/lib/api/client";
+import { Seeded } from "@/lib/server-seed";
 import { openGraphFor } from "@/lib/content/og";
 
 export const metadata: Metadata = {
@@ -13,6 +15,12 @@ export const metadata: Metadata = {
   }),
 };
 
+export const revalidate = 60;
+
 export default function ShowsPage() {
-  return <ShowsClient />;
+  return (
+    <Seeded queries={[{ queryKey: getListShowsPublicQueryKey(), revalidate }]}>
+      <ShowsClient />
+    </Seeded>
+  );
 }

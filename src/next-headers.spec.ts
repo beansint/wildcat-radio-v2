@@ -60,11 +60,11 @@ describe('CSP connect-src for presigned R2 uploads', () => {
 });
 
 describe('coverage config (#72 U-3)', () => {
-  it('excludes generated orval output from coverage', () => {
+  it('excludes the generated API client from coverage', () => {
     const config = readFileSync(path.resolve(__dirname, '../vitest.config.ts'), 'utf8');
     expect(config).toContain("provider: 'v8'");
-    expect(config).toContain("'src/lib/api/endpoints/**'");
-    expect(config).toContain("'src/lib/api/model/**'");
+    expect(config).toContain("'src/lib/api/client.ts'");
+    expect(config).toContain("'src/lib/api/model.ts'");
   });
 });
 

@@ -19,7 +19,7 @@ import {
   getModerationControllerListFilterQueryKey,
   moderationControllerAddFilter,
   moderationControllerRemoveFilter,
-} from "@/lib/api/endpoints/moderation/moderation";
+} from "@/lib/api/client";
 import type { FilterEntryDto } from "@/lib/api/model";
 import { FilterEntryDtoTier } from "@/lib/api/model";
 import { getApiErrorMessage } from "@/lib/api/error-message";

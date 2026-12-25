@@ -39,6 +39,8 @@ export interface AnnouncementFormValues {
 export interface PhotoUploadHandlers {
   requestUpload: (body: { contentType: string; sizeBytes: number }) => Promise<{ uploadUrl: string; key: string }>;
   confirmUpload: (key: string) => Promise<void>;
+  /** Called once per batch, after the last confirmed upload. */
+  refresh: () => Promise<void>;
 }
 
 interface AnnouncementFormDialogProps {

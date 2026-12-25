@@ -59,7 +59,7 @@ import {
   adminControllerDeactivate,
   getAdminControllerListModeratorsQueryKey,
   getAdminControllerListDeactivatedQueryKey,
-} from "@/lib/api/endpoints/admin/admin";
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import type { StaffMemberDto } from "@/lib/api/model";
 import { DataTable, type DataTableColumn } from "@/components/mod/data-table";
@@ -68,8 +68,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatJoined, formatRelative } from "@/components/mod/admin/format";
 import type { PromoteFormValues, DeactivateFormValues } from "@/components/mod/admin/schemas";
-import { PromoteModeratorDialog } from "@/components/mod/admin/promote-moderator-dialog";
-import { DeactivateModeratorDialog } from "@/components/mod/admin/deactivate-moderator-dialog";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+const PromoteModeratorDialog = lazyWhenIdle(() => import("@/components/mod/admin/promote-moderator-dialog").then((m) => m.PromoteModeratorDialog));
+const DeactivateModeratorDialog = lazyWhenIdle(() => import("@/components/mod/admin/deactivate-moderator-dialog").then((m) => m.DeactivateModeratorDialog));
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 350;

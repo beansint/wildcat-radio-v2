@@ -46,9 +46,9 @@ import {
   announcementsControllerUnfeature,
   announcementsControllerRequestPhotoUpload,
   announcementsControllerConfirmPhotoUpload,
-} from "@/lib/api/endpoints/announcements/announcements";
+  useListSettingsAdmin,
+} from "@/lib/api/client";
 import { useSession } from "@/lib/auth/client";
-import { useListSettingsAdmin } from "@/lib/api/endpoints/settings/settings";
 import type { AnnouncementStaffDto, AnnouncementStaffPageDto, SettingDto } from "@/lib/api/model";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { humanizeAnnouncementError } from "@/lib/announcements/errors";
@@ -203,9 +203,6 @@ export default function AnnouncementsPage() {
   const confirmPhotoUploadMutation = useMutation({
     mutationFn: async (vars: { id: string; key: string }) =>
       announcementsControllerConfirmPhotoUpload(vars.id, { body: JSON.stringify({ key: vars.key }) }),
-    onSuccess: async () => {
-      await invalidateList();
-    },
   });
 
   function handleTransition(kind: "archive" | "pin" | "unpin" | "feature" | "unfeature", id: string) {
@@ -347,6 +344,7 @@ export default function AnnouncementsPage() {
             confirmUpload: async (key) => {
               await confirmPhotoUploadMutation.mutateAsync({ id: liveFormTarget.id, key });
             },
+            refresh: invalidateList,
           }}
         />
       )}

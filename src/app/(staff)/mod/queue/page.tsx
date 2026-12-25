@@ -15,7 +15,7 @@
  * `reporterId = targetUserId`).
  *
  * Mutation bodies (strike/action/resolveReport/resolveAppeal) aren't
- * separately typed by orval — the generated fns take `(id, options?:
+ * separately typed in the OpenAPI spec — the generated fns take `(id, options?:
  * RequestInit)` same as `rosterControllerUpdate` — so this page builds each
  * JSON body by hand per the task's confirmed shapes and JSON.stringifies it
  * into `options.body`, matching the roster page's
@@ -36,13 +36,13 @@ import {
   moderationControllerAction,
   moderationControllerResolveReport,
   moderationControllerResolveAppeal,
-} from "@/lib/api/endpoints/moderation/moderation";
+} from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { AppealDtoStatus, type QueueDto, type ReportDto, type AppealDto } from "@/lib/api/model";
 import { Button } from "@/components/ui/button";
 import { SegTabs, type SegTab } from "@/components/mod/seg-tabs";
 import { ConfirmDialog } from "@/components/mod/confirm-dialog";
-import { StrikeDialog, type StrikeDialogValues } from "@/components/mod/strike-dialog";
+import type { StrikeDialogValues } from "@/components/mod/strike-dialog";
 import {
   ReportCard,
   FlagCard,
@@ -52,6 +52,9 @@ import {
   UNKNOWN_TARGET_LABEL,
 } from "@/components/mod/queue/queue-card";
 import { AppealDecisionDialog } from "@/components/mod/queue/appeal-decision-dialog";
+import { lazyWhenIdle } from "@/lib/lazy-when-idle";
+
+const StrikeDialog = lazyWhenIdle(() => import("@/components/mod/strike-dialog").then((m) => m.StrikeDialog));
 
 type TabKey = "all" | "reports" | "flags" | "appeals" | "reinstatements";
 

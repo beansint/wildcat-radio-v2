@@ -18,16 +18,17 @@
  * `e2e/public-content.spec.ts`).
  */
 import { useParams } from "next/navigation";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import Image from "next/image";
 import { ChevronLeft, CalendarDays, Clock, Play, MessageCircle } from "lucide-react";
-import { useGetShowEpisodes, useGetShowPublic } from "@/lib/api/endpoints/shows-public/shows-public";
+import { useGetShowEpisodes, useGetShowPublic } from "@/lib/api/client";
 import { classifyQueryError, filterAllowedPhotoUrls } from "@/lib/content/format";
 import { formatDateTime } from "@/components/standing/format";
 import { coverClassFor, initialsFor, monoClassFor } from "@/lib/content/cover";
 import { episodeTitleLabel, formatEpisodeStats, isShowOnAir } from "@/lib/content/live";
 import { PublicEmpty, PublicGenericError, PublicNotFound, PublicRateLimited } from "@/components/public/public-states";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useStream } from "@/lib/stream/stream-context";
 
 export function ShowDetailClient() {
@@ -37,6 +38,7 @@ export function ShowDetailClient() {
     query: { retry: false, enabled: Boolean(showQuery.data) },
   });
   const stream = useStream();
+  const hydrated = useHydrated();
 
   if (showQuery.isLoading) {
     return <p className="wc-container py-10 wc-muted">Loading show…</p>;
@@ -182,7 +184,7 @@ export function ShowDetailClient() {
             {episodes!.upcoming.map((episode) => (
               <div key={episode.id} className="wc-card wc-card-pad">
                 <div className="font-bold">
-                  {episode.scheduledFor ? formatDateTime(episode.scheduledFor) : "TBA"}
+                  {episode.scheduledFor ? formatDateTime(episode.scheduledFor, !hydrated) : "TBA"}
                 </div>
               </div>
             ))}
@@ -197,7 +199,7 @@ export function ShowDetailClient() {
         ) : !episodesErr && episodes && episodes.recent.length > 0 ? (
           <div className="wc-card divide-y" data-testid="public-show-episodes-recent">
             {episodes.recent.map((episode) => {
-              const dateLabel = episode.startedAt ? formatDateTime(episode.startedAt) : "—";
+              const dateLabel = episode.startedAt ? formatDateTime(episode.startedAt, !hydrated) : "—";
               const stats = formatEpisodeStats(episode.peakListeners, episode.requestCount);
               return (
                 <div key={episode.id} className="wc-card-pad flex items-center justify-between gap-3">

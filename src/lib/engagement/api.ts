@@ -1,14 +1,14 @@
-import { actOnQueueItem } from "@/lib/api/endpoints/studio/studio";
+import { actOnQueueItem } from "@/lib/api/client";
 import type { QueueActDtoAction } from "@/lib/api/model";
 
 export {
   getMyEpisodeQueue as getMySubmissions,
   getEpisodeEngagementControls as getEngagementControls,
-} from "@/lib/api/endpoints/engagement/engagement";
+} from "@/lib/api/client";
 export {
   getStudioQueue as getConsoleQueue,
   updateStudioEngagementControls as updateEngagementControls,
-} from "@/lib/api/endpoints/studio/studio";
+} from "@/lib/api/client";
 export type {
   EpisodeEngagementControlsDto as EngagementControls,
   EpisodeQueueBudgetDto as SubmissionBudget,

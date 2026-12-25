@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useStream } from "@/lib/stream/stream-context";
-import { react } from "@/lib/api/endpoints/engagement/engagement";
-import { CreateReactionDtoEmoji } from "@/lib/api/model/createReactionDtoEmoji";
+import { react } from "@/lib/api/client";
+import { CreateReactionDtoEmoji } from "@/lib/api/model";
 import { usePlayerMinimized } from "@/lib/stream/player-minimized";
 import {
   ChevronDown,

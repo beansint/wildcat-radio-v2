@@ -9,7 +9,7 @@
  * Notification preferences save independently from survey edits.
  */
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { IntentLink as Link } from '@/components/intent-link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -25,13 +25,15 @@ import { customFetch } from '@/lib/api/fetcher';
 import { ProfileBasics } from '@/components/auth/profile-basics';
 import { VerificationResend } from '@/components/auth/verification-resend';
 import { hasDemographicsConsent, normalizeGender } from '@/lib/auth/account-flows';
-import { useListMyConsents, getListMyConsentsQueryKey } from '@/lib/api/endpoints/compliance/compliance';
-import type { ConsentRecordDto } from '@/lib/api/model';
 import {
+  useListMyConsents,
+  getListMyConsentsQueryKey,
   useUsersControllerGetMe,
+  useUsersControllerGetMeStanding,
   usersControllerUpdateMe,
   getUsersControllerGetMeQueryKey,
-} from '@/lib/api/endpoints/users/users';
+} from '@/lib/api/client';
+import type { ConsentRecordDto } from '@/lib/api/model';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -78,6 +80,8 @@ export default function ProfilePage() {
   // Fetch the full user profile (editable projection)
   const { data: profile, isLoading, isError, error, refetch } = useUsersControllerGetMe({ query: { retry: false } });
   const consentsQuery = useListMyConsents<ConsentRecordDto[]>();
+  // Rendered by ProfileBasics once the profile is in; asked for here so it does not wait for it.
+  useUsersControllerGetMeStanding();
 
   /* ---- about-you form state ---- */
   const [hydratedId, setHydratedId] = useState<string | null>(null);

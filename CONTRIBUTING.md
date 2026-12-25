@@ -7,7 +7,7 @@ and the **feature-doc + AI-QA chain**). Read those first.
 ## Frontend specifics
 - **Stack**: Next.js 16 (App Router) · Tailwind 4 (CSS-first `@theme`) · shadcn/ui · TypeScript strict.
   This is **not** older Next.js — read `node_modules/next/dist/docs/` before writing Next code (see AGENTS.md).
-- **API**: consume the **codegen'd** client (orval from the backend OpenAPI) — never hand-write fetch types.
+- **API**: consume the **codegen'd** client (`pnpm api:refresh`, generated from the backend OpenAPI) — never hand-write fetch types.
 - **QA (Playwright)**: specs in `e2e/<slug>.spec.ts`; select by **`data-testid="<area>-<element>"`**
   (e.g. `player-play`, `listen-chat-input`), never by copy/CSS. Each spec realizes the feature's
   `qa-plan.md` and references acceptance-criterion IDs (`AC-2: …`) in test titles.
